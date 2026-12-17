@@ -7,6 +7,7 @@ import Shade from './pages/Shade'
 import Sections from './pages/Sections'
 import Wind from './pages/Wind'
 import Traffic from './pages/Traffic'
+import Facilities from './pages/Facilities'
 import Objection from './pages/Objection'
 import Sources from './pages/Sources'
 
@@ -20,6 +21,7 @@ const NAV = [
   { href: '/shade', label: 'צל', icon: <IcoSun /> },
   { href: '/wind', label: 'רוח', icon: <IcoWind /> },
   { href: '/traffic', label: 'תנועה', icon: <IcoCar /> },
+  { href: '/facilities', label: 'מתקנים', icon: <IcoCut /> },
   { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
   { href: '/sources', label: 'מקורות', icon: <IcoSource /> },
 ]
@@ -43,6 +45,7 @@ export default function App() {
       {path === '/shade' && <Shade />}
       {path === '/wind' && <Wind />}
       {path === '/traffic' && <Traffic />}
+      {path === '/facilities' && <Facilities />}
       {path === '/objection' && <Objection />}
       {path === '/sources' && <Sources />}
       {!['/', '/model'].includes(path) && <footer className="page foot" style={{ paddingTop: 0 }}><span>תוכנית 214-3-30, הר אדר. כל מספר מסומן במקורו: עובדה, חישוב, פרשנות או הנחה.</span><span className="num">גרסה {__SHA__}</span></footer>}
