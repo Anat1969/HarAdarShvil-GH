@@ -25,7 +25,7 @@ const emph = (t: string) => {
 }
 const blank = (s: string, what: string) => (s.trim() ? esc(s.trim()) : `<span class="todo">[${what}]</span>`)
 const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
-const DOCS = [['objection', 'כתב התנגדות'], ['affidavit', 'תצהיר'], ['extend', 'בקשת מסמכים והארכה'], ['sign', 'דף חתימות'], ['neighbours', 'הודעה לשכנים']] as const
+const DOCS = [['objection', 'כתב התנגדות'], ['affidavit', 'תצהיר'], ['extend', 'בקשת מסמכים והארכה'], ['sign', 'דף חתימות'], ['neighbours', 'הודעה לשכנים'], ['post', 'פוסט לשיתוף']] as const
 type DocId = (typeof DOCS)[number][0]
 
 function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
@@ -94,6 +94,15 @@ ${d.harm.trim() ? `<p>5. ${esc(d.harm.trim())}</p>` : ''}
 <table><tr><th style="width:5%">מס'</th><th>שם מלא</th><th>תעודת זהות</th><th>כתובת</th><th>טלפון</th><th>חתימה</th></tr>${Array.from({ length: 18 }, (_, i) => `<tr><td>${i + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>`).join('')}</table>
 <p style="font-size:.88em">הפרטים נמסרים לצורך הגשת ההתנגדות בלבד.</p>`
   }
+  if (doc === 'post') {
+    // a post for a group or a feed: every argument that has content, one line each, the strongest figures first
+    const all = ARGS.filter(a => a.body(c).length > 0)
+    return hiHtml(`<h1>${PLAN.units} דירות, עד 7 קומות, יציאה אחת לכיכר: מתנגדים לתכנית ${PLAN.number} בהר אדר</h1>
+<p>הופקדה תכנית "${PLAN.nickname}": <b>${PLAN.units} יחידות דיור</b> (ועוד אפשרות ליחידות משנה) על ${PLAN.areaDunam} דונם של קרקע חקלאית, בבניינים של <b>עד 7 קומות ו-25 מטר</b>, בלב יישוב של צמודי קרקע.</p>
+<p><b>${all.length} סיבות להתנגד, כולן ממסמכי התכנית עצמם:</b></p>
+<p>${all.map((a, i) => `${i + 1}. <b>${esc(a.title)}</b>: ${esc(a.hint)}`).join('<br>')}</p>
+<p>יש <b>${PLAN.depositDays} ימים</b> להגשת התנגדות מיום פרסום ההפקדה. כל התנגדות נפרדת מחזקת את כולנו, ואפשר להפיק כתב התנגדות אישי בכמה דקות, בלי להירשם:<br>${location.origin + location.pathname}</p>`)
+  }
   return hiHtml(`<p>שכנים יקרים,</p>
 <p>הופקדה להתנגדויות תכנית ${PLAN.number}, "${PLAN.nickname}": <b>${PLAN.units} דירות</b> על ${PLAN.areaDunam} דונם של קרקע חקלאית בלב היישוב, בבניינים של <b>עד 7 קומות ו-25 מטר</b>.</p>
 <p>מה מצאנו במסמכי התכנית עצמם:</p>
@@ -150,6 +159,16 @@ export default function Objection() {
 
   const text = () => paper.current?.innerText ?? ''
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('הועתק') } catch { setMsg('ההעתקה נחסמה, אפשר לסמן ולהעתיק ידנית') } setTimeout(() => setMsg(''), 2500) }
+  const save = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
+  const wrap = (inner: string) => `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${inner}</body></html>`
+  // the letter (Word) and the post (Word and plain text), built from the current form, whichever document is open
+  const both = () => {
+    const mk = (id: DocId) => build(id, d, ctx, homeLine)
+    save(new Blob(['\ufeff', wrap(mk('objection'))], { type: 'application/msword' }), `כתב התנגדות ${PLAN.number}.doc`)
+    const post = document.createElement('div'); post.innerHTML = mk('post').replace(/<br>/g, '\n').replace(/<\/p>/g, '\n\n').replace(/<\/h1>/g, '\n\n')
+    setTimeout(() => save(new Blob(['\ufeff', (post.textContent ?? '').trim()], { type: 'text/plain;charset=utf-8' }), `פוסט נימוקים ${PLAN.number}.txt`), 400)
+    setMsg('הורדו שני קבצים: כתב ההתנגדות והפוסט'); setTimeout(() => setMsg(''), 3500)
+  }
   const word = () => {
     const body = `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${paper.current?.innerHTML ?? ''}</body></html>`
     const a = document.createElement('a')
@@ -203,6 +222,7 @@ export default function Objection() {
             <div className="chips grow">{DOCS.map(([id, l]) => <button key={id} className="chip" aria-pressed={doc === id} onClick={() => setDoc(id)}>{l}</button>)}</div>
             <button className="press" onClick={copy} title="העתקה"><IcoCopy />העתקה</button>
             <button className="press" onClick={word} title="הורדה כקובץ Word"><IcoDown />Word</button>
+            <button className="press" onClick={both} title="הורדת כתב ההתנגדות והפוסט יחד"><IcoDown />המכתב והפוסט</button>
             <button className="press primary" onClick={() => window.print()} title="הדפסה או שמירה כ-PDF"><IcoPrint />PDF</button>
           </div>
           {(msg || missing.length > 0) && <div className="small noprint">{msg || <>חסר: {missing.join(', ')}. המקומות החסרים מסומנים בצהוב במסמך.</>}</div>}

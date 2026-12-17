@@ -16,7 +16,7 @@ import { site, type Pt } from './site'
 export const T = site.traffic
 export const RING = T.ring
 export const HEAD = { c: site.roundabout.c, r: 7 }
-export const COMPRESS = 20
+export const COMPRESS = 8
 
 type P = [number, number]
 const norm = (x: number, y: number): P => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
@@ -162,7 +162,8 @@ export class TrafficSim {
       while (this.acc[r.id] >= 1) {
         this.acc[r.id] -= 1
         const st = r.pts[0]
-        if (this.cars.some(o => Math.hypot(o.x - st[0], o.y - st[1]) < 9)) { this.dropped++; continue }
+        // the start is occupied: the car waits at the source, it does not vanish (a vanished car would understate the load)
+        if (this.cars.some(o => Math.hypot(o.x - st[0], o.y - st[1]) < 9)) { this.acc[r.id] = Math.min(this.acc[r.id] + 1, 60); this.dropped++; break }
         const c: Car = { id: this.nid++, x: st[0], y: st[1], hx: 0, hy: 1, v: 5, kind: r.kind, route: r.id, r, s: 0, stuck: 0 }
         this.place(c); this.cars.push(c)
       }

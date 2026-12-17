@@ -20,7 +20,7 @@ export default function Model() {
   const host = useRef<HTMLDivElement>(null)
   const sc = useRef<SiteScene | null>(null)
   const [home, setHome] = useHome()
-  const [carsPerHour] = useLocal<number>('haradar.cars', 60)
+  const [carsPerHour] = useLocal<number>('haradar.cars2', 140)
   const [st, setSt] = useState<SceneState>({ scenario: 'appendix', month: 12, day: 21, hour: 14, ground: 'sat', wind: false, windFrom: 270, traffic: false, carsPerHour, labels: false, home: home?.id ?? null })
   const [play, setPlay] = useState<'off' | 'day' | 'year'>('off')
   const [view, setView] = useState('air')
