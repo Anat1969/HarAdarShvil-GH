@@ -17,3 +17,4 @@ export const IcoCopy = () => <I><rect x="8" y="8" width="12" height="12" /><path
 export const IcoDown = () => <I><path d="M12 3v13M6 11l6 6 6-6M4 21h16" /></I>
 export const IcoHome = () => <I><path d="M3 11l9-7 9 7" /><path d="M6 10v10h12V10" /></I>
 export const IcoMic = () => <I><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></I>
+export const IcoCut = () => <I><path d="M3 18h18" /><path d="M5 18V9l4-3 4 3v9" /><path d="M15 18V4h5v14" /><path d="M13 12h2" /></I>

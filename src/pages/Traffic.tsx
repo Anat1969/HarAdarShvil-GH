@@ -21,6 +21,10 @@ export default function Traffic() {
   const [daily, setDaily] = useLocal('haradar.tr.daily', 7)
   const [cars, setCars] = useLocal('haradar.tr.cars', 1.8)
   const [peak, setPeak] = useState(true)
+  const [months, setMonths] = useLocal('haradar.tr.months', 8)
+  const surplus = PLAN.excavation - PLAN.fill
+  const trucks = Math.round(surplus / 15 / 10) * 10
+  const perDay = Math.round((trucks * 2) / (months * 22))
   const peakTrips = Math.round(PLAN.units * rate)
   const dayTrips = Math.round(PLAN.units * daily)
   const owned = Math.round(PLAN.units * cars)
@@ -87,6 +91,17 @@ export default function Traffic() {
           </div>
           <p className="small">החיבור לרחוב הקיים והמעגל שורטטו מתוך התשריט ותשריט הניקוז. <span className="tag reading">פרשנות</span> רוחב הדרך המוצעת: <span className="num">{PLAN.roadWidth}</span> מטר.</p>
         </div>
+      </div>
+      <div className="card stack">
+        <h2>תקופת הבנייה: <mark>{trucks.toLocaleString('he-IL')} משאיות עפר</mark>, דרך אותה כניסה</h2>
+        <div className="stats">
+          <div className="stat"><span className="v">{PLAN.excavation.toLocaleString('he-IL')}</span><div className="t">מטר מעוקב חפירה וחציבה</div><div className="s">ומילוי של <span className="num">{PLAN.fill.toLocaleString('he-IL')}</span>. <span className="tag fact">עובדה מהתוכנית</span></div></div>
+          <div className="stat"><span className="v">{trucks.toLocaleString('he-IL')}</span><div className="t">משאיות מלאות לפינוי העודף</div><div className="s"><span className="num">{surplus.toLocaleString('he-IL')}</span> מ"ק, 15 מ"ק למשאית, בלי תפיחת הסלע. <span className="tag computed">חישוב</span></div></div>
+          <div className="stat"><span className="v bad">{perDay}</span><div className="t">מעברי משאית ביום עבודה</div><div className="s">הלוך וחזור, אם עבודות העפר נמשכות <span className="num">{months}</span> חודשים. <span className="tag assumed">הנחה</span></div></div>
+          <div className="stat"><span className="v">0</span><div className="t">שורות של לוח זמנים בהוראות</div><div className="s">הלוח נדחה לתכנית הבינוי, ומותר לבנות בשלבים. <span className="tag fact">עובדה מהתוכנית</span></div></div>
+        </div>
+        <label className="lab">משך עבודות העפר, בחודשים: <b className="num">{months}</b><input type="range" min="3" max="24" step="1" value={months} onChange={e => setMonths(+e.target.value)} style={{ width: '100%' }} /></label>
+        <p className="small"><b>מה כתוב בהוראות:</b> חציבה וגריסה מותרות בתחום התוכנית באישורים. עבודות רועשות ליד בית הספר יימנעו בשעות הפעילות רק "ככל הניתן". אין ערכי רעש או אבק צפויים בבתים הגובלים. <b>משך הבנייה אינו ידוע</b>: כל מספר של חודשים כאן הוא הנחה לשינוי, ולא נתון מהתוכנית. משאיות הבטון, הברזל והציוד אינן כלולות בחישוב.</p>
       </div>
     </main>
   )

@@ -75,3 +75,36 @@ export function sideOf(c: Pt): string {
   const names = ['צפון', 'צפון מזרח', 'מזרח', 'דרום מזרח', 'דרום', 'דרום מערב', 'מערב', 'צפון מערב']
   return names[Math.round(((a + 360) % 360) / 45) % 8]
 }
+
+function segDist(p: Pt, a: Pt, b: Pt): [number, Pt] {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
+  const q: Pt = [a[0] + dx * t, a[1] + dy * t]
+  return [Math.hypot(p[0] - q[0], p[1] - q[1]), q]
+}
+/** shortest distance between two footprints, with the two closest points */
+export function polyDist(p: Pt[], q: Pt[]): { d: number; a: Pt; b: Pt } {
+  let best = { d: 1e9, a: p[0], b: q[0] }
+  for (let i = 0; i < p.length; i++) for (let j = 0; j < q.length; j++) {
+    const [d1, c1] = segDist(p[i], q[j], q[(j + 1) % q.length])
+    if (d1 < best.d) best = { d: d1, a: p[i], b: c1 }
+    const [d2, c2] = segDist(q[j], p[i], p[(i + 1) % p.length])
+    if (d2 < best.d) best = { d: d2, a: c2, b: q[j] }
+  }
+  return best
+}
+export interface Adjacent { n: Neighbour; b: Building; d: number; a: Pt; b2: Pt; toEdge: number; rise: number; dApt: number }
+/** every existing house within 45 m of the plan, with the nearest proposed building.
+ *  The two-family houses are placed approximately, so their distance is never shown as less than the binding 4 m building line allows. */
+export const adjacent: Adjacent[] = site.neighbours.filter(n => !n.public && n.dist < 45).map(n => {
+  let best: Adjacent | null = null, dApt = 1e9
+  const toEdge = polyDist(n.p, site.boundary).d
+  for (const b of site.buildings) {
+    const r = polyDist(n.p, b.p)
+    const d = b.kind === 'house' ? Math.max(r.d, toEdge + 4) : r.d
+    if (b.kind === 'apt') dApt = Math.min(dApt, d)
+    if (!best || d < best.d) best = { n, b, d, a: r.a, b2: r.b, toEdge, rise: b.top - n.ground, dApt: 0 }
+  }
+  best!.dApt = dApt
+  return best!
+}).sort((x, y) => x.d - y.d)
