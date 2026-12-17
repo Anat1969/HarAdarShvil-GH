@@ -548,7 +548,7 @@ export class SiteScene {
     }
     if (this.gCars.visible) {
       // the same simulation as the traffic page: the plan road, the connector, the existing roundabout and its streets
-      this.sim.step(Math.min(dt, 0.05), { perHour: s.carsPerHour, pOut: 0.75, bgPerHour: 160 })
+      this.sim.step(Math.min(dt, 0.05), { perHour: s.carsPerHour, pOut: 0.75, bgPerHour: 100 })
       const COL: Record<string, number> = { 'plan-out': 0xf3c623, 'plan-in': 0xf2f2f0, bg: 0x6f7780 }
       this.cars.forEach((c, i) => {
         const o = this.sim.cars[i]
