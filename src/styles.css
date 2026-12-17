@@ -115,11 +115,14 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
 .paper { background: #fff; box-shadow: var(--shadow2); padding: 34px 40px; font-family: 'David Libre', 'Frank Ruhl Libre', 'David', serif; font-weight: 400; font-size: 15.5px; line-height: 1.7; position: sticky; top: calc(var(--bar) + 12px); max-height: calc(100dvh - var(--bar) - 78px); overflow-y: auto; }
 .paper h1 { font-family: inherit; font-size: 21px; font-weight: 500; text-align: center; margin: 14px 0; text-decoration: underline; }
 .paper h2 { font-family: inherit; font-size: 16.5px; font-weight: 500; margin: 14px 0 3px; text-decoration: underline; }
+.paper { color: #3d3d39; }
+.paper b, .paper h1, .paper h2 { color: #000; }
 .paper p { margin: 5px 0; text-align: justify; }
+.paper .atitle { break-after: avoid; }
 .paper table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
 .paper td, .paper th { border: 1px solid #777; padding: 4px 7px; text-align: start; }
 .paper .sig { margin-top: 28px; display: flex; justify-content: space-between; gap: 30px; }
-.paper .todo { background: var(--mark); }
+.paper .todo { background: #ffe1cf; border-bottom: 1px dashed #b3261e; }
 .paper[contenteditable]:focus { outline: none; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mic { position: relative; } .mic .micbtn { position: absolute; inset-inline-end: 4px; top: 4px; border: 0; background: transparent; cursor: pointer; padding: 4px; color: var(--ink3); }
@@ -163,5 +166,6 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
   .page { padding: 0; max-width: none; } .work { display: block; }
   .paper { box-shadow: none; padding: 0; position: static; max-height: none; overflow: visible; font-size: 12.5pt; }
   .paper .todo { background: none; }
+  .paper span[style*='ffe96b'] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A4; margin: 22mm 20mm; }
 }

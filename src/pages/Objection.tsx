@@ -12,6 +12,17 @@ import { IcoPrint, IcoCopy, IcoDown } from '../icons'
 interface Draft { name: string; address: string; phone: string; email: string; role: string; harm: string; group: string; yablonka: string; on: Record<string, boolean>; main: string }
 const EMPTY: Draft = { name: '', address: '', phone: '', email: '', role: 'בעל/ת הזכויות בבית', harm: '', group: '', yablonka: '', on: Object.fromEntries(ARGS.map(a => [a.id, a.on])), main: 'reject' }
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!))
+
+// Emphasis in three degrees, so the page can be skimmed: plain text is slightly softer, the claim sentence is bold black,
+// and the figures and the harm are bold on a yellow marker. The marker is inline so it survives Word and print.
+const HL = 'background:#ffe96b;mso-highlight:yellow;font-weight:700;color:#000'
+const KEY = /(\d[\d,.]*\s?(?:מטר מעוקב|מ"ק|מ"ר|מטר|מ'|קומות|יחידות דיור|יחידות משנה|יחידות|דירות|משקי בית|משאיות|שעות שמש|שעות|דונם|%)|\d+\.\d+ ל-\d+\.\d+|פי חמישה|פי שניים וחצי|כניסה אחת|חיבור אחד|בלי ניתוח הצללה|בלי בדיקת תנועה|בלי הדמיות|אין לוח זמנים|אינו מחייב|מנחה בלבד|אי פיצול|מתקנים הנדסיים|תחנות שנאים|רגישות הידרולוגית גבוהה)/g
+const hiHtml = (html: string) => html.replace(KEY, m => `<span style="${HL}">${m}</span>`)
+const hi = (t: string) => hiHtml(esc(t))
+const emph = (t: string) => {
+  const s = hi(t), m = s.match(/^(.*?\.)(\s|$)/)
+  return m && m[1].length < 260 ? `<b>${m[1]}</b>${s.slice(m[1].length)}` : s
+}
 const blank = (s: string, what: string) => (s.trim() ? esc(s.trim()) : `<span class="todo">[${what}]</span>`)
 const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
 const DOCS = [['objection', 'כתב התנגדות'], ['affidavit', 'תצהיר'], ['extend', 'בקשת מסמכים והארכה'], ['sign', 'דף חתימות'], ['neighbours', 'הודעה לשכנים']] as const
@@ -29,23 +40,23 @@ function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
     h += `<h2>המתנגד/ת</h2>`
     h += p(`אני, ${who}, ${esc(d.role)} ברחוב ${addr}, הר אדר. טלפון: ${blank(d.phone, 'טלפון')}. דואר אלקטרוני: ${blank(d.email, 'דואר אלקטרוני')}.`)
     if (d.group.trim()) h += p(`התנגדות זו מוגשת גם בשם התושבים החתומים בדף החתימות המצורף: ${esc(d.group.trim())}.`)
-    h += p(`${homeLine} אני תושב/ת היישוב ועלול/ה להיפגע מאישור התכנית, ומכאן זכותי להתנגד לה. ההתנגדות מוגשת הן בשל הפגיעה בביתי והן בשל הפגיעה באינטרס של כלל תושבי הר אדר: בצביון היישוב, בתנועה בצירו הראשי, במוסדות החינוך ובשטחיו הפתוחים.`)
-    if (d.harm.trim()) h += p(`הפגיעה בי ובבני ביתי: ${esc(d.harm.trim())}`)
+    h += p(hiHtml(`${homeLine} אני תושב/ת היישוב ועלול/ה להיפגע מאישור התכנית, ומכאן זכותי להתנגד לה. ההתנגדות מוגשת הן בשל הפגיעה בביתי והן בשל הפגיעה באינטרס של כלל תושבי הר אדר: בצביון היישוב, בתנועה בצירו הראשי, במוסדות החינוך ובשטחיו הפתוחים.`))
+    if (d.harm.trim()) h += p(`<b><span style="${HL}">הפגיעה בי ובבני ביתי:</span> ${esc(d.harm.trim())}</b>`)
     h += `<h2>תמצית</h2>`
-    h += p(`התכנית מציבה בלב יישוב קהילתי של צמודי קרקע בינוי עירוני רווי, בצפיפות ובגובה שאינם הולמים את אופיו, על סמך מסמכים חסרים: בלי ניתוח הצללה, בלי בדיקת תנועה, בלי הדמיות ובלי בחינת חלופות של ממש. מה שמוצג לציבור אינו מחייב, ומה שמחייב מתיר הרבה יותר. התועלת הציבורית אינה מובטחת, והנזקים ודאיים. מהטעמים המפורטים להלן יש לדחות את התכנית.`)
+    h += p(emph(`התכנית מציבה בלב יישוב קהילתי של צמודי קרקע בינוי עירוני רווי, בצפיפות ובגובה שאינם הולמים את אופיו, על סמך מסמכים חסרים: בלי ניתוח הצללה, בלי בדיקת תנועה, בלי הדמיות ובלי בחינת חלופות של ממש. מה שמוצג לציבור אינו מחייב, ומה שמחייב מתיר הרבה יותר. התועלת הציבורית אינה מובטחת, והנזקים ודאיים. מהטעמים המפורטים להלן יש לדחות את התכנית.`))
     h += `<h2>התכנית בקצרה</h2>`
-    h += p(`התכנית משנה ייעוד של ${PLAN.areaDunam} דונם מקרקע חקלאית למגורים, ומציעה ${PLAN.units} יחידות דיור: ${PLAN.unitsA} יחידות בבתים דו משפחתיים במגרשים 1100 עד 1104, ו-${PLAN.unitsC} יחידות בבנייה רוויה במגרשים 1105 ו-1106, בגובה של עד 19 ו-25 מטר ובמספר קומות של עד 5 ו-7.`)
+    h += p(emph(`התכנית משנה ייעוד של ${PLAN.areaDunam} דונם מקרקע חקלאית למגורים, ומציעה ${PLAN.units} יחידות דיור: ${PLAN.unitsA} יחידות בבתים דו משפחתיים במגרשים 1100 עד 1104, ו-${PLAN.unitsC} יחידות בבנייה רוויה במגרשים 1105 ו-1106, בגובה של עד 19 ו-25 מטר ובמספר קומות של עד 5 ו-7.`))
     h += p(`ההתנגדות נשענת על מסמכי התכנית שהופקדו בלבד. לכל טענה מצוין המסמך שעליו היא נשענת. חישובים שנערכו על בסיס המסמכים מסומנים כחישוב.`)
     h += `<h2>נימוקי ההתנגדות</h2>`
     chosen.forEach((a, i) => {
-      h += `<p><b>${String.fromCharCode(0x5d0 + i)}. ${a.title}</b></p>`
-      a.body(c).forEach(t => (h += p(esc(t))))
-      h += `<p style="font-size:.88em;color:#444">מקור: ${esc(a.src)}. רמת הידע: ${LEVEL_LABEL[a.level]}.</p>`
+      h += `<p class="atitle" style="font-size:1.1em;margin-top:16px"><span style="${HL}">${String.fromCharCode(0x5d0 + i)}. ${esc(a.title)}</span></p>`
+      a.body(c).forEach(t => (h += p(emph(t))))
+      h += `<p style="font-size:.88em;color:#666">מקור: ${esc(a.src)}. רמת הידע: ${LEVEL_LABEL[a.level]}.</p>`
     })
     h += `<h2>הסעדים המבוקשים</h2>`
     h += p(d.main === 'reject' ? 'לדחות את התכנית.' : 'להורות על תיקון התכנית כמפורט להלן ועל הפקדתה מחדש.')
     h += p(d.main === 'reject' ? 'לחלופין, להורות על תיקון התכנית ועל הפקדתה מחדש, ובכלל זה:' : 'במסגרת התיקון:')
-    h += '<p>' + chosen.flatMap(a => a.ask).map((t, i) => `(${i + 1}) ${esc(t)}`).join('<br>') + '</p>'
+    h += '<p>' + chosen.flatMap(a => a.ask).map((t, i) => `(${i + 1}) ${hi(t)}`).join('<br>') + '</p>'
     h += p('לזמן אותי לדיון בהתנגדות, ולאפשר לי להשמיע את טענותיי בעל פה ולהציג חומרים חזותיים.')
     h += p('אני שומר/ת על זכותי לצרף חוות דעת מקצועיות, ובהן חוות דעת של מתכנן ערים, יועץ תנועה, הידרולוג ושמאי מקרקעין.')
     h += p('אני שומר/ת על זכותי להוסיף ולפרט טענות לאחר שיימסרו לעיוני נספח הבינוי, נספח התנועה והחניה ויתר מסמכי התכנית במלואם.')
@@ -83,13 +94,13 @@ ${d.harm.trim() ? `<p>5. ${esc(d.harm.trim())}</p>` : ''}
 <table><tr><th style="width:5%">מס'</th><th>שם מלא</th><th>תעודת זהות</th><th>כתובת</th><th>טלפון</th><th>חתימה</th></tr>${Array.from({ length: 18 }, (_, i) => `<tr><td>${i + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>`).join('')}</table>
 <p style="font-size:.88em">הפרטים נמסרים לצורך הגשת ההתנגדות בלבד.</p>`
   }
-  return `<p>שכנים יקרים,</p>
+  return hiHtml(`<p>שכנים יקרים,</p>
 <p>הופקדה להתנגדויות תכנית ${PLAN.number}, "${PLAN.nickname}": <b>${PLAN.units} דירות</b> על ${PLAN.areaDunam} דונם של קרקע חקלאית בלב היישוב, בבניינים של <b>עד 7 קומות ו-25 מטר</b>.</p>
 <p>מה מצאנו במסמכי התכנית עצמם:</p>
 <p>1. אין בהם ניתוח הצללה. לפי חישוב שערכנו, ${c.hit1} בתים קיימים מאבדים שעה ומעלה של שמש בחורף.<br>2. אין בהם נתוני תנועה, ויש חיבור אחד לרחוב קיים, ליד בית הספר.<br>3. הנגר גדל פי חמישה, והשפעתו על הבתים שבמורד לא נבדקה.<br>4. נספח הבינוי מנחה בלבד: מה שמוצג אינו מה שמחייב.<br>5. בנוסף ל-90 הדירות מותרות יחידות משנה, ואין לוח זמנים לשנות החציבה והבנייה.<br>6. זה נוגע לכל היישוב: הצביון, שדרות הראל ובית הספר.</p>
 <p>יש זמן מוגבל להתנגד, 60 יום מפרסום ההפקדה. כל בית שמגיש התנגדות משלו מחזק את כולנו.</p>
 <p>באפליקציה אפשר לראות את התכנית בתלת ממד, לבדוק כמה שמש מאבד הבית שלכם, ולהפיק כתב התנגדות אישי בכמה דקות:<br>${location.origin + location.pathname}</p>
-<p>${d.name.trim() ? esc(d.name.trim()) : ''}</p>`
+<p>${d.name.trim() ? esc(d.name.trim()) : ''}</p>`)
 }
 
 export default function Objection() {
@@ -140,7 +151,7 @@ export default function Objection() {
   const text = () => paper.current?.innerText ?? ''
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('הועתק') } catch { setMsg('ההעתקה נחסמה, אפשר לסמן ולהעתיק ידנית') } setTimeout(() => setMsg(''), 2500) }
   const word = () => {
-    const body = `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${paper.current?.innerHTML ?? ''}</body></html>`
+    const body = `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${paper.current?.innerHTML ?? ''}</body></html>`
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['\ufeff', body], { type: 'application/msword' }))
     a.download = `${DOCS.find(x => x[0] === doc)![1]} ${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
