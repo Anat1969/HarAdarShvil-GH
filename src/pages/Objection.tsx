@@ -7,6 +7,7 @@ import { useHome } from '../lib/home'
 import { useLocal } from '../lib/route'
 import { saveDraft, loadDraft, deviceKey, setDeviceKey } from '../lib/cloud'
 import MicField from '../ui/MicField'
+import PostCard from '../ui/PostCard'
 import { IcoPrint, IcoCopy, IcoDown } from '../icons'
 
 interface Draft { name: string; address: string; phone: string; email: string; role: string; harm: string; group: string; yablonka: string; on: Record<string, boolean>; main: string }
@@ -227,6 +228,19 @@ export default function Objection() {
           </div>
           {(msg || missing.length > 0) && <div className="small noprint">{msg || <>חסר: {missing.join(', ')}. המקומות החסרים מסומנים בצהוב במסמך.</>}</div>}
           <div ref={paper} className="paper" contentEditable suppressContentEditableWarning dir="rtl" lang="he" aria-label="המסמך, ניתן לעריכה" />
+          {doc === 'post' && <div className="noprint"><PostCard data={{
+            kicker: `תכנית ${PLAN.number} · ${PLAN.nickname} · הר אדר`,
+            lines: [`${PLAN.units} דירות.`, 'עד 7 קומות.', 'יציאה אחת לכיכר.'],
+            sub: `${PLAN.areaDunam} דונם של קרקע חקלאית, מעל הבתים שלנו. כל המספרים ממסמכי התכנית עצמם.`,
+            stats: [
+              { v: String(PLAN.units), l: `יחידות דיור, ועוד אפשרות ליחידות משנה`, tag: 'עובדה מהתכנית' },
+              { v: '25 מ\'', l: 'גובה בניין מרבי, עד 7 קומות', tag: 'עובדה מהתכנית' },
+              { v: String(ctx.hit1), l: 'בתים קיימים מאבדים שעה ומעלה של שמש בחורף', tag: 'חישוב' },
+              { v: ctx.trucks.toLocaleString('he-IL'), l: 'משאיות עפר דרך אותה כניסה, בלי לוח זמנים', tag: 'חישוב' },
+            ],
+            reasons: ARGS.filter(a => (d.on[a.id] ?? a.on) && a.body(ctx).length > 0).slice(0, 6).map(a => a.title),
+            cta: `${PLAN.depositDays} ימים להגיש התנגדות`, cta2: 'מפיקים כתב התנגדות אישי בכמה דקות, בלי להירשם', link: location.host + location.pathname,
+          }} /></div>}
           <p className="small noprint">המסמך ניתן לעריכה ישירה. שינוי בטופס מימין בונה אותו מחדש, ולכן <b>עורכים ביד רק בסוף</b>.</p>
         </div>
       </div>
