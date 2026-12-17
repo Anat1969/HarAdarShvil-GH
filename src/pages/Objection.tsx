@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ARGS, type Ctx } from '../lib/args'
 import { PLAN, LEVEL_LABEL } from '../lib/facts'
 import { analyse } from '../lib/shadow'
-import { site, ground, apartments, sideOf } from '../lib/site'
+import { site, ground, apartments, sideOf, adjacent } from '../lib/site'
 import { useHome } from '../lib/home'
 import { useLocal } from '../lib/route'
 import { saveDraft, loadDraft, deviceKey, setDeviceKey } from '../lib/cloud'
 import MicField from '../ui/MicField'
 import { IcoPrint, IcoCopy, IcoDown } from '../icons'
 
-interface Draft { name: string; address: string; phone: string; email: string; role: string; harm: string; group: string; on: Record<string, boolean>; main: string }
-const EMPTY: Draft = { name: '', address: '', phone: '', email: '', role: 'בעל/ת הזכויות בבית', harm: '', group: '', on: Object.fromEntries(ARGS.map(a => [a.id, a.on])), main: 'reject' }
+interface Draft { name: string; address: string; phone: string; email: string; role: string; harm: string; group: string; yablonka: string; on: Record<string, boolean>; main: string }
+const EMPTY: Draft = { name: '', address: '', phone: '', email: '', role: 'בעל/ת הזכויות בבית', harm: '', group: '', yablonka: '', on: Object.fromEntries(ARGS.map(a => [a.id, a.on])), main: 'reject' }
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!))
 const blank = (s: string, what: string) => (s.trim() ? esc(s.trim()) : `<span class="todo">[${what}]</span>`)
 const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -18,7 +18,7 @@ const DOCS = [['objection', 'כתב התנגדות'], ['affidavit', 'תצהיר'
 type DocId = (typeof DOCS)[number][0]
 
 function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
-  const chosen = ARGS.filter(a => d.on[a.id])
+  const chosen = ARGS.filter(a => d.on[a.id] && a.body(c).length > 0)
   const who = blank(d.name, 'שם מלא'), addr = blank(d.address, 'כתובת הבית בהר אדר')
   const head = `<p>תאריך: ${today()}</p><p>לכבוד<br><b>מועצת התכנון העליונה, ועדת המשנה להתנגדויות</b><br>המנהל האזרחי לאזור יהודה ושומרון <span class="todo">[לאמת את הנמען ואת כתובת ההגשה מול ההודעה על ההפקדה]</span></p><p>העתק: המועצה המקומית הר אדר, הוועדה המיוחדת לתכנון ולבנייה</p>`
   if (doc === 'objection') {
@@ -29,8 +29,10 @@ function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
     h += `<h2>המתנגד/ת</h2>`
     h += p(`אני, ${who}, ${esc(d.role)} ברחוב ${addr}, הר אדר. טלפון: ${blank(d.phone, 'טלפון')}. דואר אלקטרוני: ${blank(d.email, 'דואר אלקטרוני')}.`)
     if (d.group.trim()) h += p(`התנגדות זו מוגשת גם בשם התושבים החתומים בדף החתימות המצורף: ${esc(d.group.trim())}.`)
-    h += p(`${homeLine} אני עלול/ה להיפגע מאישור התכנית, ומכאן זכותי להתנגד לה.`)
+    h += p(`${homeLine} אני תושב/ת היישוב ועלול/ה להיפגע מאישור התכנית, ומכאן זכותי להתנגד לה. ההתנגדות מוגשת הן בשל הפגיעה בביתי והן בשל הפגיעה באינטרס של כלל תושבי הר אדר: בצביון היישוב, בתנועה בצירו הראשי, במוסדות החינוך ובשטחיו הפתוחים.`)
     if (d.harm.trim()) h += p(`הפגיעה בי ובבני ביתי: ${esc(d.harm.trim())}`)
+    h += `<h2>תמצית</h2>`
+    h += p(`התכנית מציבה בלב יישוב קהילתי של צמודי קרקע בינוי עירוני רווי, בצפיפות ובגובה שאינם הולמים את אופיו, על סמך מסמכים חסרים: בלי ניתוח הצללה, בלי בדיקת תנועה, בלי הדמיות ובלי בחינת חלופות של ממש. מה שמוצג לציבור אינו מחייב, ומה שמחייב מתיר הרבה יותר. התועלת הציבורית אינה מובטחת, והנזקים ודאיים. מהטעמים המפורטים להלן יש לדחות את התכנית.`)
     h += `<h2>התכנית בקצרה</h2>`
     h += p(`התכנית משנה ייעוד של ${PLAN.areaDunam} דונם מקרקע חקלאית למגורים, ומציעה ${PLAN.units} יחידות דיור: ${PLAN.unitsA} יחידות בבתים דו משפחתיים במגרשים 1100 עד 1104, ו-${PLAN.unitsC} יחידות בבנייה רוויה במגרשים 1105 ו-1106, בגובה של עד 19 ו-25 מטר ובמספר קומות של עד 5 ו-7.`)
     h += p(`ההתנגדות נשענת על מסמכי התכנית שהופקדו בלבד. לכל טענה מצוין המסמך שעליו היא נשענת. חישובים שנערכו על בסיס המסמכים מסומנים כחישוב.`)
@@ -45,6 +47,7 @@ function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
     h += p(d.main === 'reject' ? 'לחלופין, להורות על תיקון התכנית ועל הפקדתה מחדש, ובכלל זה:' : 'במסגרת התיקון:')
     h += '<p>' + chosen.flatMap(a => a.ask).map((t, i) => `(${i + 1}) ${esc(t)}`).join('<br>') + '</p>'
     h += p('לזמן אותי לדיון בהתנגדות, ולאפשר לי להשמיע את טענותיי בעל פה ולהציג חומרים חזותיים.')
+    h += p('אני שומר/ת על זכותי לצרף חוות דעת מקצועיות, ובהן חוות דעת של מתכנן ערים, יועץ תנועה, הידרולוג ושמאי מקרקעין.')
     h += p('אני שומר/ת על זכותי להוסיף ולפרט טענות לאחר שיימסרו לעיוני נספח הבינוי, נספח התנועה והחניה ויתר מסמכי התכנית במלואם.')
     h += `<div class="sig"><span>בכבוד רב,</span><span>${who}<br>חתימה: ____________</span></div>`
     h += `<p style="font-size:.88em">מצורפים: תצהיר; דף חתימות; תדפיסי חתך, מפת הצללה והדמיות מתוך המודל.</p>`
@@ -83,7 +86,7 @@ ${d.harm.trim() ? `<p>5. ${esc(d.harm.trim())}</p>` : ''}
   return `<p>שכנים יקרים,</p>
 <p>הופקדה להתנגדויות תכנית ${PLAN.number}, "${PLAN.nickname}": <b>${PLAN.units} דירות</b> על ${PLAN.areaDunam} דונם של קרקע חקלאית בלב היישוב, בבניינים של <b>עד 7 קומות ו-25 מטר</b>.</p>
 <p>מה מצאנו במסמכי התכנית עצמם:</p>
-<p>1. אין בהם ניתוח הצללה. לפי חישוב שערכנו, ${c.hit1} בתים קיימים מאבדים שעה ומעלה של שמש בחורף.<br>2. אין בהם נתוני תנועה, ויש חיבור אחד לרחוב קיים, ליד בית הספר.<br>3. הנגר גדל פי חמישה, והשפעתו על הבתים שבמורד לא נבדקה.<br>4. נספח הבינוי מנחה בלבד: מה שמוצג אינו מה שמחייב.</p>
+<p>1. אין בהם ניתוח הצללה. לפי חישוב שערכנו, ${c.hit1} בתים קיימים מאבדים שעה ומעלה של שמש בחורף.<br>2. אין בהם נתוני תנועה, ויש חיבור אחד לרחוב קיים, ליד בית הספר.<br>3. הנגר גדל פי חמישה, והשפעתו על הבתים שבמורד לא נבדקה.<br>4. נספח הבינוי מנחה בלבד: מה שמוצג אינו מה שמחייב.<br>5. בנוסף ל-90 הדירות מותרות יחידות משנה, ואין לוח זמנים לשנות החציבה והבנייה.<br>6. זה נוגע לכל היישוב: הצביון, שדרות הראל ובית הספר.</p>
 <p>יש זמן מוגבל להתנגד, 60 יום מפרסום ההפקדה. כל בית שמגיש התנגדות משלו מחזק את כולנו.</p>
 <p>באפליקציה אפשר לראות את התכנית בתלת ממד, לבדוק כמה שמש מאבד הבית שלכם, ולהפיק כתב התנגדות אישי בכמה דקות:<br>${location.origin + location.pathname}</p>
 <p>${d.name.trim() ? esc(d.name.trim()) : ''}</p>`
@@ -100,6 +103,7 @@ export default function Objection() {
   const paper = useRef<HTMLDivElement>(null)
   const loaded = useRef(false)
   const up = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }))
+  useEffect(() => { const miss = ARGS.filter(a => d.on[a.id] === undefined); if (miss.length) setD(x => ({ ...x, on: { ...Object.fromEntries(miss.map(a => [a.id, a.on])), ...x.on } })) }, [])
 
   const res = useMemo(() => analyse('appendix'), [])
   const ctx: Ctx = useMemo(() => {
@@ -112,12 +116,12 @@ export default function Objection() {
     const mine = home ? res.find(r => r.n.id === home.id) : null
     return {
       hit1: res.filter(r => r.winter.lost >= 1).length, hit2: res.filter(r => r.winter.lost >= 2).length, worst: res[0]?.winter.lost ?? 0,
-      westDrop: topWest - westLow, tallest, topAppendix: top, peakTrips: Math.round(PLAN.units * rate),
+      westDrop: topWest - westLow, tallest, topAppendix: top, peakTrips: Math.round((PLAN.units + PLAN.unitsA) * rate), households: PLAN.units + PLAN.unitsA, within30: adjacent.filter(x => x.dApt < 30).length, closestApt: Math.min(...adjacent.map(x => x.dApt)), yablonka: d.yablonka ?? '',
       openShare: (4.93 / PLAN.areaDunam) * 100, openWithRoad: ((4.93 + 2.59) / PLAN.areaDunam) * 100, trucks: Math.round((PLAN.excavation - PLAN.fill) / 15 / 10) * 10,
       home: mine ? { lost: mine.winter.lost, sun: mine.winter.sunBefore, dist: mine.n.dist, side: sideOf(mine.n.c) } : null,
     }
     void open; void road; void all
-  }, [res, home?.id, rate])
+  }, [res, home?.id, rate, d.yablonka])
   const homeLine = home ? `ביתי נמצא כ-${home.dist.toFixed(0)} מטר מגבול התכנית, מצד ${sideOf(home.c)}, ומפלס הקרקע שלו כ-${home.ground.toFixed(0)}+ מטר.` : 'ביתי נמצא בסמוך לתחום התכנית.'
   const html = useMemo(() => build(doc, d, ctx, homeLine), [doc, d, ctx, homeLine])
   useEffect(() => { if (paper.current) paper.current.innerHTML = html }, [html])
@@ -141,7 +145,7 @@ export default function Objection() {
     a.href = URL.createObjectURL(new Blob(['\ufeff', body], { type: 'application/msword' }))
     a.download = `${DOCS.find(x => x[0] === doc)![1]} ${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
-  const nOn = ARGS.filter(a => d.on[a.id]).length
+  const nOn = ARGS.filter(a => (d.on[a.id] ?? a.on) && a.body(ctx).length > 0).length
   const missing = [!d.name.trim() && 'שם', !d.address.trim() && 'כתובת', !home && 'סימון הבית במפה'].filter(Boolean)
   return (
     <main className="page stack rise">
@@ -162,6 +166,7 @@ export default function Objection() {
             <div className="chips">{['בעל/ת הזכויות בבית', 'מתגורר/ת בבית', 'בעל/ת עסק או נכס'].map(r => <button key={r} className="chip" aria-pressed={d.role === r} onClick={() => up({ role: r })}>{r}</button>)}</div>
             <div className={'note ' + (home ? 'green' : '')}>{home ? <>הבית סומן: <b className="num">{home.dist.toFixed(0)}</b> מטר מגבול התוכנית, מצד {sideOf(home.c)}. {ctx.home && ctx.home.lost >= 0.25 && <>מאבד <b className="num">{ctx.home.lost.toFixed(1)}</b> שעות שמש בחורף.</>} <a href="#/shade">להחליף</a></> : <>כדי שההתנגדות תהיה אישית, <a href="#/shade"><b>מסמנים את הבית במפת הצל</b></a>. המרחק והפגיעה ייכנסו לבד.</>}</div>
             <div><label className="lab" htmlFor="f-harm">במילים שלך: איך התוכנית תפגע בבית ובמשפחה</label><MicField id="f-harm" rows={3} value={d.harm} onChange={v => up({ harm: v })} placeholder="למשל: הסלון והחצר פונים למתחם, והיום יש בהם שמש עד שעות אחר הצהריים" /></div>
+            <div><label className="lab" htmlFor="f-yab">מתחם יבלונקה: מה הובטח, מה נבנה בפועל, ומה הנזק (ייכנס כנימוק תקדים)</label><MicField id="f-yab" rows={3} value={d.yablonka ?? ''} onChange={v => up({ yablonka: v })} placeholder="העובדות כפי שאת/ה מכיר/ה אותן. בלי הפרטים האלה הנימוק לא ייכנס למסמך" /></div>
             <div><label className="lab" htmlFor="f-group">מצטרפים נוספים (לא חובה)</label><MicField id="f-group" value={d.group} onChange={v => up({ group: v })} placeholder="שמות או תיאור, למשל: 14 משפחות מרחוב נוף הרים" /></div>
           </div>
           <div className="card stack">

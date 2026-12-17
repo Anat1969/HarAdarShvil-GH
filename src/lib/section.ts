@@ -2,7 +2,7 @@ import { site, ground, inside, type Pt } from './site'
 import { partsOf, type Scenario } from './shadow'
 
 export interface Box { s0: number; s1: number; z0: number; z1: number; kind: 'new' | 'house' | 'old' }
-export interface SectionData { len: number; ground: number[]; boxes: Box[]; zmin: number; zmax: number }
+export interface SectionData { len: number; ground: number[]; boxes: Box[]; zmin: number; zmax: number; edges: number[] }
 
 /** vertical cut from a to b (local metres), sampled every metre */
 export function cut(a: Pt, b: Pt, scenario: Scenario | 'existing' = 'appendix'): SectionData {
@@ -13,12 +13,12 @@ export function cut(a: Pt, b: Pt, scenario: Scenario | 'existing' = 'appendix'):
   const boxes: Box[] = []
   const scan = (p: Pt[], z0: number | null, z1: number, kind: Box['kind']) => {
     let start = -1
-    for (let s = 0; s <= len + 1; s++) {
+    for (let s = 0; s <= len + 0.25; s += 0.25) {
       const q = at(Math.min(s, len))
       const inn = s <= len && inside(p, q[0], q[1])
       if (inn && start < 0) start = s
       if (!inn && start >= 0) {
-        const lo = z0 ?? Math.min(...g.slice(start, s)) - 0.5
+        const lo = z0 ?? Math.min(...g.slice(Math.floor(start), Math.ceil(s) + 1)) - 0.5
         boxes.push({ s0: start, s1: s, z0: lo, z1, kind }); start = -1
       }
     }
@@ -31,5 +31,8 @@ export function cut(a: Pt, b: Pt, scenario: Scenario | 'existing' = 'appendix'):
     if (scenario === 'appendix') for (const bl of site.buildings) if (bl.kind === 'apt') scan(bl.p, null, bl.base, 'new')
   }
   const tops = boxes.map(x => x.z1)
-  return { len, ground: g, boxes, zmin: Math.min(...g) - 4, zmax: Math.max(...g, ...tops) + 6 }
+  const edges: number[] = []
+  let was = inside(site.boundary, a[0], a[1])
+  for (let s = 0.25; s <= len; s += 0.25) { const q = at(s); const now = inside(site.boundary, q[0], q[1]); if (now !== was) { edges.push(s); was = now } }
+  return { len, ground: g, boxes, edges, zmin: Math.min(...g) - 4, zmax: Math.max(...g, ...tops) + 6 }
 }

@@ -4,7 +4,7 @@ import { PLAN } from '../lib/facts'
 import { site, ground, centroid, apartments } from '../lib/site'
 import { analyse } from '../lib/shadow'
 import { useLocal } from '../lib/route'
-import { IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource } from '../icons'
+import { IcoModel, IcoCut, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource } from '../icons'
 
 function addDays(iso: string, n: number): Date | null {
   const d = new Date(iso + 'T12:00:00')
@@ -52,6 +52,12 @@ export default function Open() {
       </div>
 
       <div className="card stack">
+        <div className="row"><h2 className="grow">הסרטון: התוכנית בדקה אחת</h2><a className="press" href="/video/haradar-214-3-30.mp4" download>הורדה לשיתוף</a></div>
+        <video controls preload="metadata" playsInline poster="/video/poster.jpg" style={{ width: '100%', aspectRatio: '16 / 9', background: '#000', display: 'block' }} src="/video/haradar-214-3-30.mp4" />
+        <p className="small">הסרטון צולם מתוך המודל שבאפליקציה: היום, התוכנית, מהלך הצל ב-21 בדצמבר, המבט מהבתים במערב ובצפון, והמעטפת המחייבת. בלי קול, עם כתוביות. <span className="tag computed">חישוב</span></p>
+      </div>
+
+      <div className="card stack">
         <div className="row"><h2 className="grow">החתך שהתוכנית לא מראה לשכנים</h2><span className="tag computed">חישוב מתוך נספח הבינוי והמדידה</span></div>
         <Section a={[-95, 52]} b={[125, -22]} height={300} labels={{ left: 'מערב', right: 'מזרח' }} />
         <div className="legend"><span><i style={{ background: '#7a1f2b' }} />בנייה רוויה מוצעת</span><span><i style={{ background: '#c9a24a' }} />דו משפחתי מוצע</span><span><i style={{ background: '#33332f' }} />בתים קיימים</span><span><i style={{ background: '#d9d5c7' }} />קרקע קיימת</span></div>
@@ -63,6 +69,7 @@ export default function Open() {
         <div className="stats">
           {[
             { h: '/model', i: <IcoModel />, t: 'מודל', s: 'כל התוכנית בתלת ממד על צילום אוויר, בכל שעה ובכל חודש.' },
+            { h: '/sections', i: <IcoCut />, t: 'חתכים', s: 'תוכנית וחתכים עם מידות: המרחק לגבול, המרחק לבניין והפרש הגובה.' },
             { h: '/shade', i: <IcoSun />, t: 'צל', s: 'כמה שעות שמש מאבד כל בית, בחורף, באביב ובקיץ.' },
             { h: '/wind', i: <IcoWind />, t: 'רוח', s: 'שושנת הרוחות של האתר, ואיפה הרוח מואצת בין הבניינים.' },
             { h: '/traffic', i: <IcoCar />, t: 'תנועה', s: 'כניסה אחת ל-90 דירות, ליד בית הספר.' },
