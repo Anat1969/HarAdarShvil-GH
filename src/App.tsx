@@ -1,0 +1,48 @@
+import { lazy, Suspense, createElement } from 'react'
+import { useRoute } from './lib/route'
+import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource } from './icons'
+import Cover from './pages/Cover'
+import Open from './pages/Open'
+import Shade from './pages/Shade'
+import Wind from './pages/Wind'
+import Traffic from './pages/Traffic'
+import Objection from './pages/Objection'
+import Sources from './pages/Sources'
+
+const Model = lazy(() => import('./pages/Model'))
+declare const __SHA__: string
+
+const NAV = [
+  { href: '/open', label: 'פתיחה', icon: <IcoOpen /> },
+  { href: '/model', label: 'מודל', icon: <IcoModel /> },
+  { href: '/shade', label: 'צל', icon: <IcoSun /> },
+  { href: '/wind', label: 'רוח', icon: <IcoWind /> },
+  { href: '/traffic', label: 'תנועה', icon: <IcoCar /> },
+  { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
+  { href: '/sources', label: 'מקורות', icon: <IcoSource /> },
+]
+
+export default function App() {
+  const route = useRoute()
+  const path = route.split('?')[0]
+  return (
+    <>
+      <header className="bar">
+        <a className="brand" href="#/" aria-label="מעל הבית, לכריכה"><img src="./icon.svg" alt="" /><span>מעל הבית</span></a>
+        <nav className="nav" aria-label="דפי האפליקציה">
+          {NAV.map(n => <a key={n.href} href={'#' + n.href} title={n.label} aria-current={path === n.href ? 'page' : undefined}>{n.icon}<span>{n.label}</span></a>)}
+        </nav>
+        {createElement('ai-menu', { chat: 'https://claude.ai/code/session_018qeN1BFJ22BhgHZTXMJvQF' })}
+      </header>
+      {path === '/' && <Cover />}
+      {path === '/open' && <Open />}
+      {path === '/model' && <Suspense fallback={<main className="page"><p>טוען את המודל...</p></main>}><Model /></Suspense>}
+      {path === '/shade' && <Shade />}
+      {path === '/wind' && <Wind />}
+      {path === '/traffic' && <Traffic />}
+      {path === '/objection' && <Objection />}
+      {path === '/sources' && <Sources />}
+      {!['/', '/model'].includes(path) && <footer className="page foot" style={{ paddingTop: 0 }}><span>תוכנית 214-3-30, הר אדר. כל מספר מסומן במקורו: עובדה, חישוב, פרשנות או הנחה.</span><span className="num">גרסה {__SHA__}</span></footer>}
+    </>
+  )
+}

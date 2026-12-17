@@ -1,0 +1,19 @@
+import type { ReactNode } from 'react'
+const I = ({ children }: { children: ReactNode }) => (
+  <svg className="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+)
+export const IcoOpen = () => <I><path d="M4 19V6l8-3 8 3v13" /><path d="M9 19v-6h6v6" /></I>
+export const IcoModel = () => <I><path d="M12 3 3 8v8l9 5 9-5V8z" /><path d="M3 8l9 5 9-5M12 13v8" /></I>
+export const IcoSun = () => <I><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></I>
+export const IcoWind = () => <I><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7" /></I>
+export const IcoCar = () => <I><path d="M4 16V12l2-5h12l2 5v4" /><path d="M3 16h18v2H3z" /><circle cx="7.5" cy="18" r="1.5" /><circle cx="16.5" cy="18" r="1.5" /></I>
+export const IcoDoc = () => <I><path d="M7 3h8l4 4v14H7z" /><path d="M15 3v4h4M10 12h6M10 16h6" /></I>
+export const IcoSource = () => <I><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M8 20a3 3 0 0 1 0-6h11" /></I>
+export const IcoPlay = () => <I><path d="M7 4l13 8-13 8z" /></I>
+export const IcoPause = () => <I><path d="M8 4v16M16 4v16" /></I>
+export const IcoCamera = () => <I><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></I>
+export const IcoPrint = () => <I><path d="M7 8V3h10v5M7 17H4v-7h16v7h-3" /><path d="M7 14h10v7H7z" /></I>
+export const IcoCopy = () => <I><rect x="8" y="8" width="12" height="12" /><path d="M16 8V4H4v12h4" /></I>
+export const IcoDown = () => <I><path d="M12 3v13M6 11l6 6 6-6M4 21h16" /></I>
+export const IcoHome = () => <I><path d="M3 11l9-7 9 7" /><path d="M6 10v10h12V10" /></I>
+export const IcoMic = () => <I><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></I>
