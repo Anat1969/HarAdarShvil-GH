@@ -117,13 +117,75 @@ for b in env['osmBuildings']:
                   'ground':round(g,1),'h':9.0 if public else 7.5,'dist':round(d,1),'c':(round(c.x,1),round(c.y,1))})
 neigh.sort(key=lambda n:n['dist'])
 roads=[{'p':r['p'],'kind':r['kind'],'name':r['name']} for r in env['osmRoads'] if r['kind'] in('residential','tertiary','secondary','unclassified','service','living_street','primary') and min(max(abs(x),abs(y)) for x,y in r['p'])<TH]
-newroad=[L(e,n) for e,n in [(617,236),(614,252),(611,268),(608.5,290),(607.5,312),(607,332),(604,349),(597,362),(590,371),(582.5,366)]]
+# ---- traffic network, all from drawn geometry (local metres)
+# 1. the plan's own road: centreline of the road zone (mean of its two edges), from the south tip up to where the head widens
+from shapely.geometry import LineString
+rz=max((z for z in zones if z['kind']=='road'),key=lambda z:z['area'])['p']
+tip=min(range(len(rz)),key=lambda i:rz[i][1])
+ea=LineString(rz[0:tip+1]); eb=LineString(rz[tip:]+[rz[0]])
+planroad=[]
+for i in range(41):
+    pa=ea.interpolate(ea.length*(1-i/40)); pb=eb.interpolate(eb.project(pa))
+    if not planroad and pa.distance(pb)<11: continue   # the sharp corner of the tip
+    if pa.distance(pb)>14.5: break           # the head is wider than the 13.5 m road: it holds the turning circle
+    planroad.append((round((pa.x+pb.x)/2,1),round((pa.y+pb.y)/2,1)))
+newroad=planroad
+# 2. the existing roundabout the plan road connects to (OSM way) and its four legs
+rbw=[r for r in env['osmRoads'] if r['name']=='כיכר נוף הרים'][0]['p']
+rbc=(sum(x for x,_ in rbw)/len(rbw),sum(y for _,y in rbw)/len(rbw)); rbr=sum(math.hypot(x-rbc[0],y-rbc[1]) for x,y in rbw)/len(rbw)
+def walk(pts,length):
+    out=[pts[0]]; acc=0
+    for a,b in zip(pts,pts[1:]):
+        out.append(b); acc+=math.hypot(b[0]-a[0],b[1]-a[1])
+        if acc>=length: break
+    return out
+legs={}
+for r in env['osmRoads']:
+    if r['name']=='כיכר נוף הרים' or r['kind'] not in('residential','tertiary','secondary'): continue
+    for end in (0,-1):
+        q=r['p'][end]
+        if math.hypot(q[0]-rbc[0],q[1]-rbc[1])<rbr+4:
+            pts=r['p'] if end==0 else r['p'][::-1]       # oriented away from the ring
+            ang=math.degrees(math.atan2(pts[1][1]-rbc[1],pts[1][0]-rbc[0]))
+            legs[len(legs)]={'p':pts,'ang':ang,'oneway':len(r['p'])<=5 and r['kind']=='tertiary','road':r}
+nw=[l for l in legs.values() if 100<l['ang']<170][0]; ne=[l for l in legs.values() if 0<l['ang']<60 and len(l['road']['p'])>50][0]
+south=[l for l in legs.values() if l['ang']<0]
+south.sort(key=lambda l:l['ang'])                   # most negative angle first: the leg that leaves the ring southwards
+sout,sin_=south[0],south[1]
+joint=sout['p'][-1]
+more=[r for r in env['osmRoads'] if r['p'] and r is not sout['road'] and r is not sin_['road'] and any(math.hypot(r['p'][e][0]-joint[0],r['p'][e][1]-joint[1])<3 for e in (0,-1))]
+ext=[]
+if more:
+    r=more[0]; ext=r['p'] if math.hypot(r['p'][0][0]-joint[0],r['p'][0][1]-joint[1])<3 else r['p'][::-1]
+    ext=walk(ext,28)
+# 3. connector: from the tip of the plan road to the nearest point of the street that leaves the ring to the north-west
+street=nw['p']
+def foot(pt,line):
+    best=None
+    for a,b in zip(line,line[1:]):
+        ax,ay=a;bx,by=b;dx,dy=bx-ax,by-ay;t=max(0,min(1,((pt[0]-ax)*dx+(pt[1]-ay)*dy)/(dx*dx+dy*dy)))
+        q=(ax+t*dx,ay+t*dy);d=math.hypot(q[0]-pt[0],q[1]-pt[1])
+        if not best or d<best[0]: best=(d,q,a,b)
+    return best
+f=foot(planroad[0],street)
+junction=(round(f[1][0],1),round(f[1][1],1))
+# the street from the ring out to the junction (oriented away from the ring), then on past it for 45 m
+i=0
+while i<len(street)-1 and street[i+1]!=f[3]: i+=1
+head_leg=[tuple(p) for p in street[:i+1]]+[junction]
+rest=[junction]+[tuple(p) for p in street[i+1:]]
+traffic={'ring':{'c':[round(rbc[0],1),round(rbc[1],1)],'r':round(rbr,1)},
+  'nw':[[round(a,1),round(b,1)] for a,b in head_leg],'nwRest':[[round(a,1),round(b,1)] for a,b in walk(rest,45)],
+  'ne':[[round(a,1),round(b,1)] for a,b in walk(ne['p'],70)],
+  'sOut':[[round(a,1),round(b,1)] for a,b in list(sout['p'])+ext[1:]],
+  'sIn':[[round(a,1),round(b,1)] for a,b in (ext[::-1][:-1]+list(sin_['p'][::-1]) if ext else list(sin_['p'][::-1]))][::1],
+  'connector':[list(planroad[0]),list(junction)],'plan':[list(p) for p in planroad]}
 t=Transformer.from_crs(2039,4326,always_xy=True)
 def ll(x,y): return t.transform(x+E0,y+N0)
 o=ll(0,0); ex=ll(100,0); ny=ll(0,100)
 site={'origin':{'E':E0,'N':N0,'lon':o[0],'lat':o[1]},
       'toLonLat':{'lon0':o[0],'lat0':o[1],'dlon_dx':(ex[0]-o[0])/100,'dlat_dx':(ex[1]-o[1])/100,'dlon_dy':(ny[0]-o[0])/100,'dlat_dy':(ny[1]-o[1])/100},
-      'boundary':bpts,'zones':zones,'buildings':B,'envelopes':envelopes,'neighbours':neigh,'roads':roads,'newRoad':newroad,'roundabout':{'c':L(582.5,366),'r':9},
+      'boundary':bpts,'zones':zones,'buildings':B,'envelopes':envelopes,'neighbours':neigh,'roads':roads,'newRoad':newroad,'roundabout':{'c':L(582.5,366),'r':9},'traffic':traffic,
       'terrain':{'step':TS,'half':TH,'n':tn,'z':terr},
       'spots':[{'x':x,'y':y,'h':h} for x,y,h,_ in ctl],'floorHeight':FL,'parapet':PAR}
 json.dump(site,open('/home/user/HarAdarShvil-GH/src/data/site.json','w'),ensure_ascii=False,separators=(',',':'))

@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react'
 import { site, type Pt } from '../lib/site'
 
 export interface MapApi { ctx: CanvasRenderingContext2D; X: (x: number) => number; Y: (y: number) => number; s: number; size: number }
-interface Props { half?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[] }
+interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[] }
 const ZC: Record<string, string> = { resC: '#f5a046', resA: '#fae83c', open: '#aad746', road: '#eb5a6e' }
 
 /** North-up plan view of the site drawn from the same data as the 3D model */
-export default function MapCanvas({ half = 190, scenario, draw, animate = false, home, onPick, zones = true, deps = [] }: Props) {
+export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [] }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const cv = ref.current!
@@ -14,7 +14,7 @@ export default function MapCanvas({ half = 190, scenario, draw, animate = false,
     cv.width = cv.height = size
     const ctx = cv.getContext('2d')!
     const s = size / (2 * half)
-    const X = (x: number) => (x + half) * s, Y = (y: number) => (half - y) * s
+    const X = (x: number) => (x - cx + half) * s, Y = (y: number) => (half - (y - cy)) * s
     const poly = (p: Pt[]) => { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.closePath() }
     const base = document.createElement('canvas'); base.width = base.height = size
     const b = base.getContext('2d')!
@@ -45,7 +45,7 @@ export default function MapCanvas({ half = 190, scenario, draw, animate = false,
     const click = (e: MouseEvent) => {
       if (!onPick) return
       const r = cv.getBoundingClientRect()
-      const x = ((e.clientX - r.left) / r.width) * size / s - half, y = half - ((e.clientY - r.top) / r.height) * size / s
+      const x = ((e.clientX - r.left) / r.width) * size / s - half + cx, y = half - ((e.clientY - r.top) / r.height) * size / s + cy
       let best: string | null = null, bd = 12
       for (const n of site.neighbours) { const d = Math.hypot(n.c[0] - x, n.c[1] - y); if (d < bd) { bd = d; best = n.id } }
       if (best) onPick(best)
@@ -54,6 +54,6 @@ export default function MapCanvas({ half = 190, scenario, draw, animate = false,
     void poly
     return () => { cancelAnimationFrame(raf); cv.removeEventListener('click', click) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [half, scenario, animate, home, zones, ...deps])
+  }, [half, cx, cy, scenario, animate, home, zones, ...deps])
   return <canvas ref={ref} className="map" style={{ cursor: onPick ? 'pointer' : undefined }} />
 }

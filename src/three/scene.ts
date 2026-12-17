@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { TrafficSim } from '../lib/traffic'
 import { site, ground, centroid, toLonLat, type Pt, type Part, type Neighbour } from '../lib/site'
 import { sunAt, israelTime } from '../lib/sun'
 import { solveFlow, sampleFlow, type Flow } from '../lib/wind'
@@ -206,7 +207,8 @@ export class SiteScene {
   private flowKey = ''
   private windPos!: Float32Array; private windCol!: Float32Array; private windAge!: Float32Array; private windPts!: Float32Array
   private windLines!: THREE.LineSegments
-  private cars: { mesh: THREE.Mesh; t: number; dir: 1 | -1; speed: number }[] = []
+  private cars: { mesh: THREE.Mesh; kind: string }[] = []
+  private sim = new TrafficSim()
   private path: { p: THREE.Vector3[]; len: number[]; total: number }
   private labels: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always' }[] = []
   private labelLayer: HTMLElement
@@ -304,6 +306,9 @@ export class SiteScene {
       g.fillStyle = 'rgba(205,198,180,.82)'; this.poly(g, site.boundary); g.fill()
       for (const z of site.zones) if (z.kind === 'open') { g.fillStyle = 'rgba(120,150,80,.75)'; this.poly(g, z.p); g.fill() }
       for (const z of site.zones) if (z.kind === 'road') { g.fillStyle = 'rgba(70,70,72,.92)'; this.poly(g, z.p); g.fill() }
+      // the link from the tip of the plan road to the existing street (a reading of the drawing)
+      g.strokeStyle = 'rgba(70,70,72,.92)'; g.lineWidth = Math.abs(this.px(6.5) - this.px(0)); g.lineCap = 'butt'
+      g.beginPath(); site.traffic.connector.forEach((q, i) => (i ? g.lineTo(this.px(q[0]), this.py(q[1])) : g.moveTo(this.px(q[0]), this.py(q[1])))); g.stroke()
     }
     g.strokeStyle = proposed || this.state.ground === 'plan' ? '#1c6fd6' : 'rgba(28,111,214,.75)'
     g.lineWidth = 7; g.setLineDash(proposed ? [] : [26, 16]); this.poly(g, site.boundary); g.stroke(); g.setLineDash([])
@@ -427,12 +432,11 @@ export class SiteScene {
   }
   private buildCars() {
     const geo = new THREE.BoxGeometry(1.8, 1.4, 4.3)
-    const cols = [0xf2f2f0, 0x2c2f36, 0x8d1f26, 0x9aa3ad, 0x2a4f7a, 0xd9d4c8]
-    for (let i = 0; i < 40; i++) {
-      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.5, metalness: 0.3 }))
+    for (let i = 0; i < 90; i++) {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5, metalness: 0.3 }))
       mesh.castShadow = true; mesh.visible = false
       this.gCars.add(mesh)
-      this.cars.push({ mesh, t: Math.random(), dir: i % 2 ? 1 : -1, speed: 5 + Math.random() * 3 })
+      this.cars.push({ mesh, kind: '' })
     }
   }
   private buildWind() {
@@ -533,13 +537,6 @@ export class SiteScene {
     const w = this.el.clientWidth || 800, h = this.el.clientHeight || 600
     this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix()
   }
-  private at(t: number): { pos: THREE.Vector3; ang: number } {
-    const d = t * this.path.total, L = this.path.len
-    let i = 1
-    while (i < L.length - 1 && L[i] < d) i++
-    const a = this.path.p[i - 1], b = this.path.p[i], f = (d - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1])
-    return { pos: a.clone().lerp(b, f), ang: Math.atan2(b.x - a.x, b.z - a.z) }
-  }
   private step(dt: number) {
     const s = this.state
     if (this.fly) {
@@ -550,18 +547,16 @@ export class SiteScene {
       if (this.fly.t >= 1) this.fly = null
     }
     if (this.gCars.visible) {
-      // cars on the road at any moment = flow per hour x time on the road
-      const onRoad = Math.max(1, Math.min(this.cars.length, Math.round((s.carsPerHour / 3600) * (this.path.total / 6))))
+      // the same simulation as the traffic page: the plan road, the connector, the existing roundabout and its streets
+      this.sim.step(Math.min(dt, 0.05), { perHour: s.carsPerHour, pOut: 0.75, bgPerHour: 160 })
+      const COL: Record<string, number> = { 'plan-out': 0xf3c623, 'plan-in': 0xf2f2f0, bg: 0x6f7780 }
       this.cars.forEach((c, i) => {
-        c.mesh.visible = i < onRoad
-        if (!c.mesh.visible) return
-        c.t += (c.dir * c.speed * dt) / this.path.total
-        if (c.t > 1) c.t -= 1
-        if (c.t < 0) c.t += 1
-        const { pos, ang } = this.at(c.t)
-        const side = c.dir === 1 ? 1.6 : -1.6
-        c.mesh.position.set(pos.x + Math.cos(ang) * side, pos.y + 0.8, pos.z - Math.sin(ang) * side)
-        c.mesh.rotation.y = ang + (c.dir === 1 ? 0 : Math.PI)
+        const o = this.sim.cars[i]
+        c.mesh.visible = !!o
+        if (!o) return
+        if (c.kind !== o.kind) { c.kind = o.kind; (c.mesh.material as THREE.MeshStandardMaterial).color.setHex(COL[o.kind]) }
+        c.mesh.position.copy(V(o.x, o.y, ground(o.x, o.y) + 0.8))
+        c.mesh.rotation.y = Math.atan2(o.hx, -o.hy)
       })
     }
     if (this.gWind.visible && this.flow) {
