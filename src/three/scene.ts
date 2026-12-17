@@ -27,48 +27,137 @@ const HALF = site.terrain.half
 const V = (x: number, y: number, h: number) => new THREE.Vector3(x, h - H0, -y)
 const ZONE_FILL: Record<string, string> = { resC: 'rgba(245,160,70,.62)', resA: 'rgba(250,232,60,.62)', open: 'rgba(170,215,70,.6)', road: 'rgba(235,90,110,.62)' }
 
-function facadeTexture(base: string, win: string, sill: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256
-  const g = c.getContext('2d')!
-  g.fillStyle = base; g.fillRect(0, 0, 256, 256)
-  // stone courses
-  for (let y = 0; y < 256; y += 21) {
-    g.fillStyle = 'rgba(90,70,40,.10)'; g.fillRect(0, y, 256, 1)
-    for (let x = (y / 21) % 2 ? 0 : 24; x < 256; x += 48) g.fillRect(x, y, 1, 21)
+/* ---------- apartment facade, drawn to scale ----------
+ * One texture holds two apartment fronts side by side (13.2 m each) and four floors (3.3 m each).
+ * Every opening has the size of the room behind it: a living-room sliding door onto a balcony,
+ * bedroom windows with roller shutters, a small bathroom window, a shelter-room window with a steel
+ * shutter, a kitchen window and a laundry screen. Shutters and curtains differ from floor to floor. */
+const APT_W = 13.2, FLOOR_H = 3.3, TEX_W = 2 * APT_W, TEX_H = 4 * FLOOR_H
+function stoneBase(g: CanvasRenderingContext2D, w: number, h: number, base: string, ppm: number, rnd: () => number) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h)
+  const course = 0.3 * ppm
+  for (let y = 0, r = 0; y < h; y += course, r++) {
+    g.fillStyle = 'rgba(90,70,40,.13)'; g.fillRect(0, y, w, 1)
+    for (let x = (r % 2 ? 0 : 0.3 * ppm) + rnd() * 6; x < w; x += (0.45 + rnd() * 0.35) * ppm) g.fillRect(x, y, 1, course)
   }
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() > 0.5 ? 255 : 80},${Math.random() > 0.5 ? 240 : 70},200,.035)`; g.fillRect(Math.random() * 256, Math.random() * 256, 3, 2) }
-  // window with frame, one per 3.3 m bay
-  g.fillStyle = sill; g.fillRect(58, 62, 140, 128)
-  const grad = g.createLinearGradient(0, 70, 0, 182); grad.addColorStop(0, win); grad.addColorStop(1, '#1d2a35')
-  g.fillStyle = grad; g.fillRect(66, 70, 124, 112)
-  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(66, 70, 124, 14)
-  g.fillStyle = sill; g.fillRect(126, 70, 4, 112)
-  // balcony rail
-  g.fillStyle = 'rgba(160,190,200,.55)'; g.fillRect(40, 190, 176, 44)
-  g.fillStyle = 'rgba(60,60,60,.7)'; g.fillRect(40, 188, 176, 3)
+  for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(255,245,215,.05)' : 'rgba(80,65,45,.05)'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 9, 2 + rnd() * 3) }
+}
+function seeded(seed: number) { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296 } }
+function plainTexture(base: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512
+  stoneBase(c.getContext('2d')!, 512, 512, base, 512 / 6.6, seeded(7))
   const t = new THREE.CanvasTexture(c)
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
   return t
 }
+function apartmentTexture(base: string, trim: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024
+  const g = c.getContext('2d')!
+  const ppm = c.width / TEX_W
+  const rnd = seeded(214330)
+  stoneBase(g, c.width, c.height, base, ppm, rnd)
+  /** rectangle given in metres: x from the left of the texture, y above the floor of storey f */
+  const R = (f: number, x: number, y: number, w: number, h: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.fillRect(x * ppm, c.height - (f * FLOOR_H + y + h) * ppm, w * ppm, h * ppm) }
+  const glass = (f: number, x: number, y: number, w: number, h: number, dark = 0) => {
+    const y0 = c.height - (f * FLOOR_H + y + h) * ppm
+    const gr = g.createLinearGradient(0, y0, 0, y0 + h * ppm)
+    gr.addColorStop(0, dark ? '#2a3640' : '#6f8fa3'); gr.addColorStop(1, dark ? '#10171d' : '#1f2e3a')
+    R(f, x, y, w, h, gr)
+    R(f, x, y + h * 0.82, w, h * 0.18, 'rgba(255,255,255,.13)')
+  }
+  /** an opening set into the wall: reveal shadow, frame, glass, mullions */
+  const win = (f: number, x: number, sill: number, w: number, h: number, panes: number, opt: { shutter?: number; steel?: boolean; frosted?: boolean; curtain?: boolean } = {}) => {
+    R(f, x - 0.07, sill - 0.09, w + 0.14, 0.09, trim)                       // sill stone
+    R(f, x - 0.05, sill, w + 0.1, h + 0.05, 'rgba(40,32,22,.55)')             // reveal
+    if (opt.shutter !== undefined) R(f, x - 0.05, sill + h, w + 0.1, 0.22, '#d9d6cc')   // shutter box
+    R(f, x, sill, w, h, '#e9e7e0')                                             // frame
+    if (opt.frosted) R(f, x + 0.05, sill + 0.05, w - 0.1, h - 0.1, '#b9c6c9')
+    else glass(f, x + 0.05, sill + 0.05, w - 0.1, h - 0.1, rnd() > 0.6 ? 1 : 0)
+    if (opt.curtain && rnd() > 0.45) R(f, x + 0.05, sill + 0.05, (w - 0.1) * (0.25 + rnd() * 0.3), h - 0.1, 'rgba(238,232,218,.78)')
+    for (let k = 1; k < panes; k++) R(f, x + (w * k) / panes - 0.025, sill, 0.05, h, '#e9e7e0')
+    if (opt.shutter) {
+      const sh = (h - 0.1) * opt.shutter
+      R(f, x + 0.05, sill + h - 0.05 - sh, w - 0.1, sh, opt.steel ? '#c9ccca' : '#e3dfd3')
+      for (let yy = 0.06; yy < sh; yy += 0.07) R(f, x + 0.05, sill + h - 0.05 - yy, w - 0.1, 0.012, 'rgba(60,55,45,.35)')
+    }
+    if (opt.steel) { R(f, x - 0.1, sill - 0.02, 0.1, h + 0.04, '#b9bbb8'); R(f, x + w, sill - 0.02, 0.1, h + 0.04, '#b9bbb8') }
+  }
+  const balcony = (f: number, x: number, w: number, doorX: number, doorW: number) => {
+    R(f, x - 0.1, 2.5, w + 0.2, 0.6, 'rgba(30,24,16,.09)')                  // shade of the balcony above
+    R(f, doorX - 0.05, 0, doorW + 0.1, 2.3, 'rgba(40,32,22,.55)')
+    R(f, doorX, 0.02, doorW, 2.22, '#e9e7e0')
+    const leaves = doorW > 2.6 ? 3 : 2
+    for (let k = 0; k < leaves; k++) glass(f, doorX + 0.05 + (k * (doorW - 0.05)) / leaves, 0.08, (doorW - 0.05) / leaves - 0.05, 2.1, k === 1 && rnd() > 0.4 ? 1 : 0)
+    if (rnd() > 0.5) R(f, doorX + 0.06, 0.08, doorW * (0.2 + rnd() * 0.25), 2.1, 'rgba(236,230,216,.72)')
+    R(f, x, 0.04, w, 1.05, 'rgba(150,185,198,.42)')                             // glass railing
+    for (let px = x; px <= x + w + 0.01; px += w / 4) R(f, px - 0.02, 0.04, 0.04, 1.05, 'rgba(70,74,76,.8)')
+    R(f, x - 0.03, 1.06, w + 0.06, 0.05, '#4a4d4e')                              // handrail
+    R(f, x - 0.12, -0.2, w + 0.24, 0.22, trim)                                   // slab edge
+    R(f, x - 0.12, -0.3, w + 0.24, 0.1, 'rgba(30,24,16,.38)')                    // its shadow
+  }
+  const louvre = (f: number, x: number, w: number) => {
+    R(f, x, 0.35, w, 1.75, '#cfcabc')
+    for (let yy = 0.4; yy < 2.05; yy += 0.11) R(f, x + 0.04, yy, w - 0.08, 0.045, 'rgba(70,62,48,.5)')
+  }
+  for (let f = 0; f < 4; f++) {
+    // floor slab line
+    R(f, 0, FLOOR_H - 0.12, TEX_W, 0.05, 'rgba(60,48,30,.16)')
+    // front A: bathroom, bedroom, living room with balcony, shelter room, kitchen
+    win(f, 0.95, 1.55, 0.6, 0.6, 1, { frosted: true })
+    win(f, 2.45, 0.95, 1.4, 1.25, 2, { shutter: [0, 0.3, 0.65, 1][Math.floor(rnd() * 4)], curtain: true })
+    balcony(f, 4.9, 4.3, 5.5, 3.1)
+    win(f, 10.05, 1.0, 1.0, 1.0, 1, { steel: true, shutter: rnd() > 0.5 ? 0.5 : 0 })
+    win(f, 11.75, 1.1, 0.9, 0.9, 1, { curtain: true })
+    // front B, a mirrored plan with a narrower flat: kitchen and laundry screen, shelter room, living room, two bedrooms
+    const o = APT_W
+    louvre(f, o + 0.7, 1.15)
+    win(f, o + 2.2, 1.1, 0.9, 0.9, 1)
+    win(f, o + 3.6, 1.0, 1.0, 1.0, 1, { steel: true, shutter: rnd() > 0.6 ? 1 : 0 })
+    balcony(f, o + 5.2, 3.4, o + 5.6, 2.4)
+    win(f, o + 9.2, 0.95, 1.2, 1.25, 2, { shutter: [0, 0.4, 1][Math.floor(rnd() * 3)], curtain: true })
+    win(f, o + 11.0, 0.95, 1.6, 1.25, 2, { shutter: [0, 0.25, 0.6][Math.floor(rnd() * 3)], curtain: true })
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
 
-function wallGeometry(p: Pt[], z0: number, z1: number, bay = 3.3): THREE.BufferGeometry {
+/** Walls of a prism. With apt=true the mesh takes two materials: [facade, plain stone].
+ *  Each wall shows whole apartment fronts at true scale, centred on the wall; short end walls and the parapet stay plain. */
+function wallGeometry(p: Pt[], z0: number, z1: number, bay = 3.3, apt = false, shift = 0): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = []
+  const groups: [number, number, number][] = []
   let acc = 0
+  const quad = (a: Pt, b: Pt, za: number, zb: number, u0: number, u1: number, v0: number, v1: number, mat: number) => {
+    const k = pos.length / 3
+    for (const q of [V(a[0], a[1], za), V(b[0], b[1], za), V(b[0], b[1], zb), V(a[0], a[1], zb)]) pos.push(q.x, q.y, q.z)
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1)
+    groups.push([idx.length, 6, mat])
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3)
+  }
   for (let i = 0; i < p.length; i++) {
     const a = p[i], b = p[(i + 1) % p.length]
     const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const k = pos.length / 3
-    const A0 = V(a[0], a[1], z0), B0 = V(b[0], b[1], z0), B1 = V(b[0], b[1], z1), A1 = V(a[0], a[1], z1)
-    for (const q of [A0, B0, B1, A1]) pos.push(q.x, q.y, q.z)
-    const u0 = acc / bay, u1 = (acc + len) / bay, v1 = (z1 - z0) / bay
-    uv.push(u0, 0, u1, 0, u1, v1, u0, v1)
-    idx.push(k, k + 1, k + 2, k, k + 2, k + 3)
+    if (!apt) quad(a, b, z0, z1, acc / bay, (acc + len) / bay, 0, (z1 - z0) / bay, 0)
+    else {
+      const floors = Math.max(0, Math.floor((z1 - z0) / FLOOR_H + 0.02)), zf = z0 + floors * FLOOR_H
+      if (len < 6.5 || !floors) quad(a, b, z0, z1, acc / 6.6, (acc + len) / 6.6, z0 / 6.6, z1 / 6.6, 1)
+      else {
+        const n = Math.max(1, Math.round(len / APT_W))
+        const scale = Math.min(1.12, Math.max(0.88, len / (n * APT_W)))
+        const shown = len / scale                                   // metres of pattern across this wall
+        const centre = (n % 2 ? APT_W / 2 : APT_W) + ((i + shift) % 2) * APT_W
+        quad(a, b, z0, zf, (centre - shown / 2) / TEX_W, (centre + shown / 2) / TEX_W, shift / 4, shift / 4 + (floors * FLOOR_H) / TEX_H, 0)
+        if (z1 - zf > 0.05) quad(a, b, zf, z1, acc / 6.6, (acc + len) / 6.6, zf / 6.6, z1 / 6.6, 1)
+      }
+    }
     acc += len
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(idx); g.computeVertexNormals()
+  if (apt) for (const [s0, n, m] of groups) g.addGroup(s0, n, m)
   return g
 }
 function capGeometry(p: Pt[], z: number): THREE.BufferGeometry {
@@ -265,17 +354,18 @@ export class SiteScene {
     }
   }
   private buildProposed() {
-    const stone = new THREE.MeshStandardMaterial({ map: facadeTexture('#dccfb3', '#5d7a8c', '#f1ead9'), roughness: 0.85, side: THREE.DoubleSide })
-    const plaster = new THREE.MeshStandardMaterial({ map: facadeTexture('#efece4', '#5d7a8c', '#d8d2c2'), roughness: 0.9, side: THREE.DoubleSide })
+    const stone = [new THREE.MeshStandardMaterial({ map: apartmentTexture('#dccfb3', '#efe7d4'), roughness: 0.85, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: plainTexture('#dccfb3'), roughness: 0.9, side: THREE.DoubleSide })]
+    const plaster = [new THREE.MeshStandardMaterial({ map: apartmentTexture('#efece4', '#dcd6c8'), roughness: 0.9, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: plainTexture('#efece4'), roughness: 0.9, side: THREE.DoubleSide })]
     const cap = new THREE.MeshStandardMaterial({ color: 0xcfc9ba, roughness: 1 })
     const base = new THREE.MeshStandardMaterial({ color: 0xa9a294, roughness: 1, side: THREE.DoubleSide })
     const tile = new THREE.MeshStandardMaterial({ color: 0xa5563c, roughness: 0.9, side: THREE.DoubleSide })
-    const add = (g: THREE.BufferGeometry, m: THREE.Material) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; this.gProposed.add(x); return x }
+    const add = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[]) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; this.gProposed.add(x); return x }
     for (const b of site.buildings) {
       const lows = Math.min(...b.p.map(q => ground(q[0], q[1])))
       if (b.kind === 'house') {
         const p = ccw(b.p)
-        add(wallGeometry(p, Math.min(lows - 0.5, b.base), b.eave!), plaster)
+        add(wallGeometry(p, b.base, b.eave!, 3.3, true, site.buildings.indexOf(b)), plaster)
+        if (lows - 0.5 < b.base) add(wallGeometry(p, lows - 0.5, b.base, 60), base)
         add(hipRoof(p, b.eave!, b.top - b.eave!), tile)
         continue
       }
@@ -283,7 +373,7 @@ export class SiteScene {
       if (lows < b.base) add(wallGeometry(ccw(b.p), lows - 1, b.base, 60), base)
       for (const part of b.parts) {
         const p = ccw(part.p)
-        add(wallGeometry(p, part.z0, part.z1), stone)
+        add(wallGeometry(p, part.z0, part.z1, 3.3, true, site.buildings.indexOf(b) + b.parts.indexOf(part)), stone)
         add(capGeometry(p, part.z1), cap)
       }
     }
