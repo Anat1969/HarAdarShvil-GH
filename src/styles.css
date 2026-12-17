@@ -172,7 +172,8 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
 
 /* Buttons announce themselves with motion and shadow, not with a different look: a soft ring that radiates now and then,
    a lift on hover, a press on click. The ring is a pseudo element, so the button's own shadow and colours stay as they are. */
-.press, .chip, .nav a, .mic .micbtn { position: relative; transition: transform .18s ease, box-shadow .18s ease, background .15s; }
+.press, .chip, .nav a { position: relative; }
+.press, .chip, .nav a, .mic .micbtn { transition: transform .18s ease, box-shadow .18s ease, background .15s; }
 .press::after, .chip:not([aria-pressed='true'])::after, .nav a:not([aria-current='page'])::after, .mic .micbtn::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   animation: ring 3.6s ease-out infinite; animation-delay: var(--d, 0s);
@@ -190,3 +191,4 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
 .press:active, .chip:active, .nav a:active { transform: translateY(1px) scale(.97); }
 .press:disabled, .press:disabled::after { transform: none; animation: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .press::after, .chip::after, .nav a::after, .mic .micbtn::after { animation: none !important; } .press:hover, .chip:hover, .nav a:hover { transform: none; } }
+.mic .field { display: block; }
