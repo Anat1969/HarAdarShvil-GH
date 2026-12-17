@@ -16,6 +16,7 @@ export const site = raw as unknown as {
   toLonLat: { lon0: number; lat0: number; dlon_dx: number; dlat_dx: number; dlon_dy: number; dlat_dy: number }
   boundary: Pt[]; zones: Zone[]; buildings: Building[]; envelopes: Envelope[]; neighbours: Neighbour[]
   roads: Road[]; newRoad: Pt[]; roundabout: { c: Pt; r: number }
+  traffic: { ring: { c: Pt; r: number }; nw: Pt[]; nwRest: Pt[]; ne: Pt[]; sOut: Pt[]; sIn: Pt[]; connector: Pt[]; plan: Pt[] }
   terrain: { step: number; half: number; n: number; z: number[][] }
   spots: { x: number; y: number; h: number }[]; floorHeight: number; parapet: number
 }
