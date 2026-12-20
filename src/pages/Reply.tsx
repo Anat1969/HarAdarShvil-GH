@@ -12,8 +12,11 @@ const EMPTY: Edits = { text: {}, off: [], sign: 'תושבות ותושבי הר 
 
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!))
 /** `**x**` is emphasis, a new line is a new paragraph */
-const rich = (t: string): ReactNode => t.split('\n').filter(l => l.trim()).map((l, i) => <p key={i}>{l.split(/\*\*(.+?)\*\*/g).map((s, j) => (j % 2 ? <b key={j}>{s}</b> : s))}</p>)
-const richHtml = (t: string) => t.split('\n').filter(l => l.trim()).map(l => `<p>${esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`).join('')
+const HL = 'background:#ffe96b;mso-highlight:yellow;font-weight:700;color:#000'
+const rich = (t: string): ReactNode => t.split('\n').filter(l => l.trim()).map((l, i) => <p key={i}>{l.split(/(\*\*.+?\*\*|==.+?==)/g).map((s, j) => s.startsWith('**') ? <b key={j}>{s.slice(2, -2)}</b> : s.startsWith('==') ? <mark key={j}><b>{s.slice(2, -2)}</b></mark> : s)}</p>)
+/** In the letter the marker is an inline style, so it survives Word and print */
+const inline = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, `<span style="${HL}">$1</span>`)
+const richHtml = (t: string) => t.split('\n').filter(l => l.trim()).map(l => `<p>${inline(l)}</p>`).join('')
 const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export default function Reply() {
@@ -61,7 +64,7 @@ export default function Reply() {
       h += `<p><b>המבוקש:</b> ${esc(askOf(p))}</p>`
       h += `<p class="srcline">מקורות: ${esc(p.src.join('. '))}. רמת הידע: ${LEVEL_LABEL[p.level]}.</p>`
     })
-    h += `<h2>סיכום</h2><p>${esc(BOTTOM)}</p><p>נודה על תשובה בכתב לכל אחת מהנקודות, ועל מפגש ציבורי פתוח לפני תום תקופת ההתנגדויות.</p>`
+    h += `<h2>סיכום</h2><p>${inline(BOTTOM)}</p><p>נודה על תשובה בכתב לכל אחת מהנקודות, ועל מפגש ציבורי פתוח לפני תום תקופת ההתנגדויות.</p>`
     h += `<div class="sig"><div>בכבוד רב,<br><b>${esc(e.sign.trim() || EMPTY.sign)}</b><br><br>חתימה: ____________________</div></div>`
     return h
   }
@@ -141,7 +144,7 @@ export default function Reply() {
                       <MicField id={'r-' + p.id} rows={12} value={replyOf(p)} onChange={v => edit(p, 'reply', v)} />
                       <label className="lab" htmlFor={'a-' + p.id}>המבוקש</label>
                       <MicField id={'a-' + p.id} rows={3} value={askOf(p)} onChange={v => edit(p, 'ask', v)} />
-                      <p className="small">שורה חדשה היא פסקה חדשה. מילים בין שתי <span className="num">**כוכביות**</span> מודגשות. השינוי נשמר מעצמו.</p>
+                      <p className="small">שורה חדשה היא פסקה חדשה. מילים בין שתי <span className="num">**כוכביות**</span> מודגשות, ומילים בין <span className="num">==שני שוויונים==</span> מסומנות במרקר צהוב. השינוי נשמר מעצמו.</p>
                     </div> : <>
                       <div className="txt">{rich(replyOf(p))}</div>
                       <div className="note green"><b>המבוקש:</b> {askOf(p)}</div>
@@ -167,7 +170,7 @@ export default function Reply() {
           </div>
           <div className="card stack">
             <h2>השורה התחתונה</h2>
-            <p>{BOTTOM}</p>
+            {rich(BOTTOM)}
             <div className="note">מכתב אינו מחייב איש. <b>ההוראות מחייבות.</b> כל הבטחה שבמכתב צריכה לקבל סעיף.</div>
             <div className="row"><button className="press primary" onClick={() => { setView('letter'); window.scrollTo(0, 0) }}>למכתב המוכן לשליחה</button><a className="press" href="#/objection">לכתב ההתנגדות</a></div>
           </div>
