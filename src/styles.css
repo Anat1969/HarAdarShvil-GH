@@ -223,3 +223,5 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
   .pt-head { flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px; } .pt-head .h { flex-basis: calc(100% - 44px); font-size: 16px; }
   .letter-scan { grid-template-columns: minmax(0, 1fr); }
 }
+.post-paper { font-family: var(--sans); font-size: 16.5px; line-height: 1.6; } .post-paper p { text-align: start; margin: 9px 0; overflow-wrap: anywhere; }
+.note p { display: inline; }
