@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PLAN, LEVEL_LABEL } from '../lib/facts'
-import { POINTS, GAPS, OMITTED, LETTER, VERDICT, OPENING, BOTTOM, type Point } from '../lib/reply'
+import { POINTS, GAPS, OMITTED, LETTER, VERDICT, OPENING, BOTTOM, POST, type Point } from '../lib/reply'
 import { useLocal } from '../lib/route'
 import { saveDoc, loadDoc } from '../lib/cloud'
 import MicField from '../ui/MicField'
@@ -15,13 +15,13 @@ const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;'
 const HL = 'background:#ffe96b;mso-highlight:yellow;font-weight:700;color:#000'
 const rich = (t: string): ReactNode => t.split('\n').filter(l => l.trim()).map((l, i) => <p key={i}>{l.split(/(\*\*.+?\*\*|==.+?==)/g).map((s, j) => s.startsWith('**') ? <b key={j}>{s.slice(2, -2)}</b> : s.startsWith('==') ? <mark key={j}><b>{s.slice(2, -2)}</b></mark> : s)}</p>)
 /** In the letter the marker is an inline style, so it survives Word and print */
-const inline = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, `<span style="${HL}">$1</span>`)
+const inline = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, `<b style="${HL}">$1</b>`)
 const richHtml = (t: string) => t.split('\n').filter(l => l.trim()).map(l => `<p>${inline(l)}</p>`).join('')
 const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export default function Reply() {
-  const [e, setE] = useLocal<Edits>('haradar.reply', EMPTY)
-  const [view, setView] = useState<'points' | 'letter'>('points')
+  const [e, setE] = useLocal<Edits>('haradar.reply2', EMPTY)
+  const [view, setView] = useState<'points' | 'letter' | 'post'>('points')
   const [open, setOpen] = useState<Record<string, boolean>>({ [POINTS[0].id]: true })
   const [editing, setEditing] = useState('')
   const [showLetter, setShowLetter] = useState(false)
@@ -32,12 +32,12 @@ export default function Reply() {
 
   // cloud: load once, then save two seconds after the last change
   useEffect(() => {
-    loadDoc<Edits>('reply').then(r => { if (r && typeof r === 'object' && JSON.stringify(e) === JSON.stringify(EMPTY)) setE({ ...EMPTY, ...r }) }).catch(() => {}).finally(() => { loaded.current = true })
+    loadDoc<Edits>('reply2').then(r => { if (r && typeof r === 'object' && JSON.stringify(e) === JSON.stringify(EMPTY)) setE({ ...EMPTY, ...r }) }).catch(() => {}).finally(() => { loaded.current = true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
     if (!loaded.current || JSON.stringify(e) === JSON.stringify(EMPTY)) return
-    const t = setTimeout(() => { saveDoc('reply', e).then(() => setSaved('נשמר בענן ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }))).catch(() => setSaved('נשמר במכשיר הזה בלבד')) }, 2000)
+    const t = setTimeout(() => { saveDoc('reply2', e).then(() => setSaved('נשמר בענן ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }))).catch(() => setSaved('נשמר במכשיר הזה בלבד')) }, 2000)
     return () => clearTimeout(t)
   }, [e])
 
@@ -58,10 +58,10 @@ export default function Reply() {
     h += `<h1>מענה למכתבך לתושבים בעניין תכנית ${PLAN.number}</h1>`
     h += `<p>${esc(OPENING)}</p>`
     chosen.forEach((p, i) => {
-      h += `<h2>${i + 1}. ${esc(p.title)}</h2>`
+      h += `<h2><span style="${HL}">${i + 1}. ${esc(p.title)}</span></h2>`
       h += `<p class="cite">במכתב נכתב: "${esc(p.claim)}"</p>`
       h += richHtml(replyOf(p))
-      h += `<p><b>המבוקש:</b> ${esc(askOf(p))}</p>`
+      h += `<p><b>המבוקש: ${inline(askOf(p))}</b></p>`
       h += `<p class="srcline">מקורות: ${esc(p.src.join('. '))}. רמת הידע: ${LEVEL_LABEL[p.level]}.</p>`
     })
     h += `<h2>סיכום</h2><p>${inline(BOTTOM)}</p><p>נודה על תשובה בכתב לכל אחת מהנקודות, ועל מפגש ציבורי פתוח לפני תום תקופת ההתנגדויות.</p>`
@@ -70,11 +70,14 @@ export default function Reply() {
   }
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2800) }
   const copy = async () => { try { await navigator.clipboard.writeText(paper.current?.innerText ?? ''); flash('הועתק') } catch { flash('ההעתקה נחסמה, אפשר לסמן ולהעתיק ידנית') } }
+  // WhatsApp and Facebook take plain text: bold becomes *stars*, and the marker, which they cannot show, stays bold
+  const postText = () => Array.from((paper.current ?? document.createElement('div')).querySelectorAll('p')).map(p => { const c = p.cloneNode(true) as HTMLElement; c.querySelectorAll('b').forEach(b => { b.textContent = '*' + (b.textContent ?? '').trim() + '*' }); return (c.textContent ?? '').trim() }).join('\n\n')
+  const copyPost = async () => { try { await navigator.clipboard.writeText(postText()); flash('הועתק, מוכן להדבקה בוואטסאפ') } catch { flash('ההעתקה נחסמה, אפשר לסמן ולהעתיק ידנית') } }
   const word = () => {
     const body = `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;margin-top:16pt}.cite{border-right:3pt solid #999;padding-right:8pt;color:#555;font-style:italic}.srcline{font-size:10pt;color:#666}.sig{margin-top:30pt}</style></head><body>${paper.current?.innerHTML ?? letterHtml()}</body></html>`
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['\ufeff', body], { type: 'application/msword' }))
-    a.download = `מענה למכתב מהנדסת המועצה ${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+    a.download = `${view === 'post' ? 'פוסט לתושבים' : 'מענה למכתב מהנדסת המועצה'} ${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
 
   return (
@@ -111,8 +114,9 @@ export default function Reply() {
           <div className="chips" role="tablist" aria-label="תצוגה">
             <button className="chip" aria-pressed={view === 'points'} onClick={() => setView('points')}>נקודה מול נקודה</button>
             <button className="chip" aria-pressed={view === 'letter'} onClick={() => setView('letter')}>מכתב מוכן לשליחה</button>
+            <button className="chip" aria-pressed={view === 'post'} onClick={() => setView('post')}>פוסט לתושבים</button>
           </div>
-          <span className="small grow">{chosen.length} מתוך {POINTS.length} נקודות במכתב{nEdited > 0 && <>, {nEdited} נערכו</>}</span>
+          <span className="small grow">{chosen.length} מתוך {POINTS.length} נקודות במכתב המלא{nEdited > 0 && <>, {nEdited} נערכו</>}</span>
           <span className="saved">{saved}</span>
           {view === 'points' && <button className="press" onClick={() => setOpen(allOpen ? {} : Object.fromEntries(POINTS.map(p => [p.id, true])))}>{allOpen ? 'סגירת הכול' : 'פתיחת הכול'}</button>}
         </div>
@@ -147,7 +151,7 @@ export default function Reply() {
                       <p className="small">שורה חדשה היא פסקה חדשה. מילים בין שתי <span className="num">**כוכביות**</span> מודגשות, ומילים בין <span className="num">==שני שוויונים==</span> מסומנות במרקר צהוב. השינוי נשמר מעצמו.</p>
                     </div> : <>
                       <div className="txt">{rich(replyOf(p))}</div>
-                      <div className="note green"><b>המבוקש:</b> {askOf(p)}</div>
+                      <div className="note green"><b>המבוקש:</b> {rich(askOf(p))}</div>
                     </>}
                     <ul className="srcs">{p.src.map(s => <li key={s}>{s}</li>)}</ul>
                     <div className="row">
@@ -204,6 +208,20 @@ export default function Reply() {
           <div className="paper reply-paper" ref={paper} contentEditable suppressContentEditableWarning dangerouslySetInnerHTML={{ __html: letterHtml() }} />
           <p className="small noprint">אפשר לערוך את המכתב גם ישירות כאן. שינוי בנקודות בונה אותו מחדש, ולכן <b>עורכים כאן ביד רק בסוף</b>.</p>
         </div>
+      </div>}
+      {view === 'post' && <div className="golden rev">
+        <div className="card stack noprint">
+          <h3>גרסה קצרה לקבוצות התושבים</h3>
+          <p className="small">שבע נקודות בשפה פשוטה, כל אחת עם נושא. בוואטסאפ ההדגשות נשארות מודגשות. מרקר צהוב קיים רק כאן, ב-Word ובהדפסה.</p>
+          <div className="row">
+            <button className="press primary" onClick={copyPost}><IcoCopy />העתקה לוואטסאפ</button>
+            <button className="press" onClick={word}><IcoDown />Word</button>
+            <button className="press" onClick={() => window.print()}><IcoPrint />PDF</button>
+          </div>
+          <span className="small">{msg}</span>
+          <p className="small">אפשר לערוך את הפוסט ישירות בדף שמשמאל לפני ההעתקה.</p>
+        </div>
+        <div className="paper reply-paper post-paper" ref={paper} contentEditable suppressContentEditableWarning dangerouslySetInnerHTML={{ __html: richHtml(POST) }} />
       </div>}
     </main>
   )
