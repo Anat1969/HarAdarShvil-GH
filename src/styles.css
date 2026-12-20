@@ -192,3 +192,34 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
 .press:disabled, .press:disabled::after { transform: none; animation: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .press::after, .chip::after, .nav a::after, .mic .micbtn::after { animation: none !important; } .press:hover, .chip:hover, .nav a:hover { transform: none; } }
 .mic .field { display: block; }
+
+/* reply: the council's letter on one side, the answer on the other. The colour of the edge is the verdict. */
+.vd.contra { --v: var(--bad); --vb: #fdf1f0; } .vd.unanchored { --v: #a36a00; --vb: #fbf0d0; } .vd.partial { --v: #55554f; --vb: #ecebe3; } .vd.agree { --v: var(--good); --vb: #e7f0e8; }
+.tag.vd { background: var(--vb); color: var(--v); } i.vd { background: var(--v); }
+.tag.edited { background: var(--mark); color: #000; }
+.pts { display: grid; gap: 8px; }
+.pt { background: #fff; box-shadow: var(--shadow); scroll-margin-top: calc(var(--bar) + 10px); border-inline-start: 4px solid var(--ink3); }
+.pt[data-v='contra'] { border-color: var(--bad); } .pt[data-v='unanchored'] { border-color: #a36a00; } .pt[data-v='partial'] { border-color: #8a8a82; } .pt[data-v='agree'] { border-color: var(--good); }
+.pt[data-on='false'] { opacity: .55; }
+.pt-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer; transition: background .15s; }
+.pt-head:hover { background: var(--rule-soft); } .pt-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pt-head .n { font-size: 22px; font-weight: 300; min-width: 30px; color: var(--ink2); }
+.pt-head .h { flex: 1; min-width: 0; font-family: var(--head); font-weight: 500; font-size: 17px; line-height: 1.3; }
+.pt-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); gap: 22px; padding: 6px 14px 16px 16px; }
+.pt-body .lab { font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: var(--ink2); margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.pt-body blockquote { margin: 0; padding: 10px 14px; background: var(--rule-soft); border-inline-start: 3px solid var(--ink3); font-family: var(--serif); font-size: 16.5px; line-height: 1.6; color: var(--ink2); }
+.ans { display: grid; gap: 10px; align-content: start; }
+.ans .txt { display: grid; gap: 8px; max-width: 70ch; }
+.srcs { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); display: grid; gap: 2px; }
+.srcs li::before { content: 'מקור: '; color: var(--ink3); }
+.incl { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; } .incl input { accent-color: var(--accent); width: 16px; height: 16px; }
+.linkbtn { all: unset; cursor: pointer; text-decoration: underline; color: var(--accent); }
+.letter-scan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .letter-scan img { width: 100%; height: auto; display: block; box-shadow: var(--shadow2); }
+.reply-paper .cite { border-inline-start: 3px solid #999; padding-inline-start: 10px; color: #555; font-style: italic; text-align: start; }
+.reply-paper .srcline { font-size: 12.5px; color: #666; text-align: start; }
+.reply-paper .sig { display: block; }
+@media (max-width: 900px) {
+  .pt-body { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 12px 14px; }
+  .pt-head { flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px; } .pt-head .h { flex-basis: calc(100% - 44px); font-size: 16px; }
+  .letter-scan { grid-template-columns: minmax(0, 1fr); }
+}

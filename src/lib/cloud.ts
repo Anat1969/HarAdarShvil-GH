@@ -24,3 +24,12 @@ async function rpc<T>(fn: string, body: unknown): Promise<T> {
 }
 export const saveDraft = (data: unknown) => rpc<string>('haradar_save', { p_key: deviceKey(), p_data: data })
 export const loadDraft = <T,>() => rpc<T | null>('haradar_load', { p_key: deviceKey() })
+
+/** A second document of the same device (the reply to the council's letter). It gets a key of its own, derived from the device key,
+ *  so it never overwrites the objection draft, and "continue on another device" carries both. */
+async function subKey(name: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(deviceKey() + ':' + name))
+  return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join('')
+}
+export const saveDoc = async (name: string, data: unknown) => rpc<string>('haradar_save', { p_key: await subKey(name), p_data: data })
+export const loadDoc = async <T,>(name: string) => rpc<T | null>('haradar_load', { p_key: await subKey(name) })

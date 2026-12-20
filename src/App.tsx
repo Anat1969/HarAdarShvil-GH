@@ -1,6 +1,6 @@
-import { lazy, Suspense, createElement } from 'react'
+import { lazy, Suspense, createElement, useEffect } from 'react'
 import { useRoute } from './lib/route'
-import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut } from './icons'
+import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoReply } from './icons'
 import Cover from './pages/Cover'
 import Open from './pages/Open'
 import Shade from './pages/Shade'
@@ -10,6 +10,7 @@ import Traffic from './pages/Traffic'
 import Facilities from './pages/Facilities'
 import Objection from './pages/Objection'
 import Sources from './pages/Sources'
+import Reply from './pages/Reply'
 
 const Model = lazy(() => import('./pages/Model'))
 declare const __SHA__: string
@@ -23,12 +24,15 @@ const NAV = [
   { href: '/traffic', label: 'תנועה', icon: <IcoCar /> },
   { href: '/facilities', label: 'מתקנים', icon: <IcoCut /> },
   { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
+  { href: '/reply', label: 'מענה', icon: <IcoReply /> },
   { href: '/sources', label: 'מקורות', icon: <IcoSource /> },
 ]
 
 export default function App() {
   const route = useRoute()
   const path = route.split('?')[0]
+  // the bar scrolls sideways on a phone: keep the button of the open page in sight
+  useEffect(() => { document.querySelector('.nav a[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [path])
   return (
     <>
       <header className="bar">
@@ -47,6 +51,7 @@ export default function App() {
       {path === '/traffic' && <Traffic />}
       {path === '/facilities' && <Facilities />}
       {path === '/objection' && <Objection />}
+      {path === '/reply' && <Reply />}
       {path === '/sources' && <Sources />}
       {!['/', '/model'].includes(path) && <footer className="page foot" style={{ paddingTop: 0 }}><span>תוכנית 214-3-30, הר אדר. כל מספר מסומן במקורו: עובדה, חישוב, פרשנות או הנחה.</span><span className="num">גרסה {__SHA__}</span></footer>}
     </>
