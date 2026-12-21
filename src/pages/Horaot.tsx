@@ -6,7 +6,8 @@ import {
   type Entry, type Keyword, type Matcher,
 } from '../lib/horaot'
 import { MODELS, MODEL_BY_ID } from '../lib/horaotModels'
-import { IcoCopy, IcoDown, IcoPrint, IcoModel } from '../icons'
+import { IcoCopy, IcoDown, IcoPrint, IcoModel, IcoPlan, IcoFront, IcoSection } from '../icons'
+import type { ClauseView } from '../three/clause'
 
 const ClauseModel = lazy(() => import('../ui/ClauseModel'))
 
@@ -39,10 +40,13 @@ function Table({ rows, hits }: { rows: string[][]; hits: RegExp[] }) {
   )
 }
 
+const VIEWS3: [ClauseView, string, ReactNode][] = [['iso', 'איזומטריה', <IcoModel />], ['plan', 'תוכנית', <IcoPlan />], ['front', 'חזית', <IcoFront />], ['section', 'חתך', <IcoSection />]]
+
 export default function Horaot() {
   const route = useRoute()
   const [query, setQuery] = useState(() => new URLSearchParams(route.split('?')[1] ?? '').get('q') ?? '')
   const [kw, setKw] = useState<Keyword | null>(null)
+  const [mview, setMview] = useState<ClauseView>('iso')
   const [min, setMin] = useState<1 | 2 | 3 | null>(null)
   const [chap, setChap] = useState<string | null>(null)
   const [sort, setSort] = useState<'imp' | 'doc'>('imp')
@@ -127,7 +131,7 @@ export default function Horaot() {
             {GROUPS.map(g => (
               <div key={g} className="hx-group">
                 <div className="hx-gname">{g}</div>
-                <div className="chips">
+                <div className="chips wrap">
                   {KEYWORDS.filter(k => k.group === g).map(k => (
                     <button key={k.label} className="chip" aria-pressed={kw?.label === k.label} onClick={() => kw?.label === k.label ? (setKw(null), setMin(null)) : pick(k)} disabled={!counts[k.label]}>
                       {k.label} <span className="num hx-n">{counts[k.label]}</span>
@@ -207,8 +211,11 @@ export default function Horaot() {
             {!wide && <button className="chip" onClick={() => setShowModel(s => !s)}>{showModel ? 'הסתרה' : 'הצגה'}</button>}
           </div>
           {(wide || showModel) && <>
-            <div className="chips">{MODELS.map(m => <button key={m.id} className="chip" aria-pressed={model === m.id} onClick={() => setModel(m.id)}>{m.label}</button>)}</div>
-            <Suspense fallback={<div className="hx-3d"><p className="small" style={{ padding: 16 }}>טוען את המודל...</p></div>}><ClauseModel spec={cur.spec} /></Suspense>
+            <div className="chips wrap">{MODELS.map(m => <button key={m.id} className="chip" aria-pressed={model === m.id} onClick={() => setModel(m.id)}>{m.label}</button>)}</div>
+            <div className="hx-views" role="group" aria-label="סוג התצוגה">
+              {VIEWS3.map(([id, label, ico]) => <button key={id} className="press" aria-pressed={mview === id} onClick={() => setMview(id)}>{ico}{label}</button>)}
+            </div>
+            <Suspense fallback={<div className="hx-3d"><p className="small" style={{ padding: 16 }}>טוען את המודל...</p></div>}><ClauseModel spec={cur.spec} view={mview} /></Suspense>
             <h4 className="hx-mt">{cur.title}</h4>
             <ul className="hx-says">{cur.says.map(s => <li key={s}>{s}</li>)}</ul>
             <p className="small"><span className={'tag ' + cur.level}>{LEVEL_LABEL[cur.level]}</span> {cur.src}. המחשה ברעיון, לא תכנית עבודה. אפשר לסובב בגרירה.</p>

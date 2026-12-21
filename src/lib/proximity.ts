@@ -6,7 +6,7 @@ export function useProximity() {
     const R = 90; let raf = 0, x = 0, y = 0
     const run = () => {
       raf = 0
-      document.querySelectorAll<HTMLElement>('.chip,.nav a,.press.primary,.press[aria-pressed]').forEach(el => {
+      document.querySelectorAll<HTMLElement>('.chip,.nav a,.press.primary').forEach(el => {
         const r = el.getBoundingClientRect()
         const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
         el.style.setProperty('--near', d >= R ? '0' : (1 - d / R).toFixed(2))

@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Spec } from '../lib/horaotModels'
 
+export type ClauseView = 'iso' | 'plan' | 'front' | 'section'
+
 const INK = 0x1d1d1b, ACC = 0x7a1f2b, GRN = 0x2e6b3a, AMB = 0xb68a00, RED = 0xb3261e
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -11,7 +13,14 @@ export class ClauseScene {
   private r: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private cam = new THREE.PerspectiveCamera(36, 1, 0.1, 2000)
-  private ctl: OrbitControls
+  private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000)
+  private cur: THREE.Camera = this.cam
+  private ctl!: OrbitControls
+  private view: ClauseView = 'iso'
+  private isoDir = V(0.9, 0.62, 1.15)
+  private use = new THREE.Box3()
+  private clip = new THREE.Plane(V(0, 0, -1), 0)
+  private caps: THREE.Object3D[] = []
   private g = new THREE.Group()
   private u = 1
   private raf = 0
@@ -25,19 +34,78 @@ export class ClauseScene {
     this.scene.add(this.g)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc8b8, 1.5))
     const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-30, 60, 40); this.scene.add(sun)
-    this.ctl = new OrbitControls(this.cam, this.r.domElement)
-    this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.08
-    this.ctl.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; this.ctl.autoRotateSpeed = 0.7
-    this.ctl.addEventListener('start', () => { this.ctl.autoRotate = false })
+    this.r.localClippingEnabled = true
+    this.bind(this.cam)
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(el)
     this.size()
-    const loop = () => { this.raf = requestAnimationFrame(loop); this.ctl.update(); this.r.render(this.scene, this.cam) }
+    const loop = () => { this.raf = requestAnimationFrame(loop); this.ctl.update(); this.r.render(this.scene, this.cur) }
     loop()
   }
 
   private size() {
     const w = this.el.clientWidth || 300, h = this.el.clientHeight || 300
     this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix()
+    if (this.view !== 'iso' && !this.use.isEmpty()) this.frame()
+  }
+  /** one OrbitControls per camera: the perspective one rotates, the flat views (plan, front, section) only pan and zoom */
+  private bind(cam: THREE.Camera) {
+    this.ctl?.dispose()
+    this.cur = cam
+    this.ctl = new OrbitControls(cam, this.r.domElement)
+    this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.08
+    this.ctl.autoRotateSpeed = 1.6
+    this.ctl.addEventListener('start', () => { this.ctl.autoRotate = false })
+  }
+  private hatch() {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#33332f'; g.lineWidth = 2.2
+    g.beginPath(); g.moveTo(-4, 36); g.lineTo(36, -4); g.moveTo(-4, 20); g.lineTo(20, -4); g.moveTo(12, 36); g.lineTo(36, 12); g.stroke()
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t
+  }
+  setView(v: ClauseView) { this.view = v; this.frame() }
+  /** frame the whole drawing in the current view; section cuts the solids through their middle */
+  private frame() {
+    const c = this.use.getCenter(V(0, 0, 0)), diag = this.use.getSize(V(0, 0, 0)).length()
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.g.traverse(o => {
+      if (!o.userData.clip) return
+      const m = (o as THREE.Mesh).material as THREE.Material
+      m.clippingPlanes = this.view === 'section' ? [this.clip] : null
+      if ((o as THREE.Mesh).isMesh) m.side = this.view === 'section' ? THREE.DoubleSide : THREE.FrontSide
+      m.needsUpdate = true
+    })
+    this.clip.constant = c.z
+    this.caps.forEach(o => { this.g.remove(o); (o as THREE.Mesh).geometry.dispose() }); this.caps = []
+    if (this.view === 'section') {
+      const hatch = this.hatch()
+      this.g.children.slice().forEach(o => {
+        const cut = o.userData.cut as { w: number; h: number; d: number; x: number; y: number; z: number; opacity: number } | undefined
+        if (!cut || Math.abs(c.z - cut.z) > cut.d / 2) return
+        const t = hatch.clone(); t.needsUpdate = true; t.repeat.set(cut.w / (1.4 * this.u), cut.h / (1.4 * this.u))
+        const cap = new THREE.Mesh(new THREE.PlaneGeometry(cut.w, cut.h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: cut.opacity < 0.6 ? 0.45 : 0.9, side: THREE.DoubleSide }))
+        cap.position.set(cut.x, cut.y, c.z + 0.02); cap.userData.ground = true; this.g.add(cap); this.caps.push(cap)
+      })
+    }
+    if (this.view === 'iso') {
+      this.bind(this.cam)
+      this.cam.position.copy(c.clone().add(this.isoDir.clone().normalize().multiplyScalar(diag * 1.5)))
+      this.ctl.target.copy(c); this.ctl.update(); this.ctl.autoRotate = !calm
+      return
+    }
+    this.bind(this.ortho)
+    this.ctl.enableRotate = false; this.ctl.screenSpacePanning = true
+    const plan = this.view === 'plan'
+    this.ortho.up.copy(plan ? V(0, 0, -1) : V(0, 1, 0))
+    this.ortho.position.copy(c.clone().add(plan ? V(0, 1, 0).multiplyScalar(diag * 2) : V(0, 0, 1).multiplyScalar(diag * 2)))
+    this.ortho.lookAt(c); this.ortho.updateMatrixWorld()
+    const inv = this.ortho.matrixWorldInverse
+    const b = new THREE.Box3()
+    for (const x of [this.use.min.x, this.use.max.x]) for (const y of [this.use.min.y, this.use.max.y]) for (const z of [this.use.min.z, this.use.max.z]) b.expandByPoint(V(x, y, z).applyMatrix4(inv))
+    const w = b.max.x - b.min.x, h = b.max.y - b.min.y, asp = (this.el.clientWidth || 300) / (this.el.clientHeight || 300)
+    const hh = Math.max(h, w / asp) / 2 * 1.1, cx = (b.max.x + b.min.x) / 2, cy = (b.max.y + b.min.y) / 2
+    this.ortho.left = cx - hh * asp; this.ortho.right = cx + hh * asp; this.ortho.top = cy + hh; this.ortho.bottom = cy - hh
+    this.ortho.zoom = 1; this.ortho.updateProjectionMatrix()
+    this.ctl.target.copy(c); this.ctl.update(); this.ctl.autoRotate = false
   }
 
   /* ----- drawing helpers ----- */
@@ -45,10 +113,10 @@ export class ClauseScene {
   private solid(w: number, h: number, d: number, x: number, y: number, z: number, color: number, opacity = 1, edge = INK, dashed = false) {
     const geo = new THREE.BoxGeometry(w, h, d)
     const m = this.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity > 0.6, roughness: 0.9 })))
-    m.position.set(x, y, z)
+    m.position.set(x, y, z); m.userData.clip = true; m.userData.cut = { w, h, d, x, y, z, opacity }
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), dashed ? new THREE.LineDashedMaterial({ color: edge, dashSize: 0.5 * this.u, gapSize: 0.3 * this.u }) : new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.8 }))
     if (dashed) e.computeLineDistances()
-    e.position.copy(m.position); this.add(e)
+    e.position.copy(m.position); e.userData.clip = true; this.add(e)
     return m
   }
   private line(pts: THREE.Vector3[], color = INK, dashed = false, loop = false) {
@@ -61,11 +129,11 @@ export class ClauseScene {
   /** text that always faces the viewer */
   private tag(text: string, p: THREE.Vector3, color = '#1d1d1b', size = 1.5) {
     const c = document.createElement('canvas'); const g = c.getContext('2d')!
-    const px = 40; g.font = `600 ${px}px Assistant, system-ui, sans-serif`; g.direction = 'rtl'
+    const px = 40; g.font = `500 ${px}px Assistant, system-ui, sans-serif`; g.direction = 'rtl'
     const w = Math.ceil(g.measureText(text).width) + 28; c.width = w; c.height = px + 22
-    g.font = `600 ${px}px Assistant, system-ui, sans-serif`; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillStyle = 'rgba(255,255,255,.93)'; g.fillRect(0, 0, c.width, c.height)
-    g.fillStyle = color; g.fillRect(0, 0, 5, c.height)
+    g.font = `500 ${px}px Assistant, system-ui, sans-serif`; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillStyle = 'rgba(255,255,255,.58)'; g.fillRect(0, 0, c.width, c.height)
+    g.fillStyle = color; g.fillRect(0, 0, 4, c.height)
     g.fillText(text, c.width / 2, c.height / 2 + 2)
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }))
@@ -77,7 +145,11 @@ export class ClauseScene {
     this.line([a, b], color)
     const t = tick.lengthSq() ? tick : (Math.abs(b.y - a.y) > 0.01 ? V(0.5 * this.u, 0, 0) : V(0, 0.5 * this.u, 0))
     ;[a, b].forEach(p => this.line([p.clone().sub(t), p.clone().add(t)], color))
-    this.tag(text, a.clone().add(b).multiplyScalar(0.5).add(lab), '#' + color.toString(16).padStart(6, '0'))
+    // the value sits outside the drawing, joined to the measure by an arrow; show() puts it there
+    const mid = a.clone().add(b).multiplyScalar(0.5)
+    const sp = this.tag(text, mid.clone().add(lab.clone().multiplyScalar(0.0)), '#' + color.toString(16).padStart(6, '0'))
+    sp.userData.anchor = mid; sp.userData.color = color
+    ;[[a, b], [b, a]].forEach(([p, q]) => { const d = q.clone().sub(p); if (d.length() < 0.01) return; const ah = this.add(new THREE.ArrowHelper(d.normalize(), p, Math.min(d.length() / 2, 1.2 * this.u), color, 0.7 * this.u, 0.35 * this.u)); ah.traverse(o => { o.userData.ground = true }) })
   }
   private ground(w: number, d: number, color = 0xe9e7de, opacity = 0.6) {
     const m = this.add(new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })))
@@ -109,19 +181,46 @@ export class ClauseScene {
     const solids = new THREE.Box3()
     this.g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.ground) solids.expandByObject(o) })
     const k = solids.getSize(V(0, 0, 0)).length() * 0.064
-    const use = new THREE.Box3()
-    {
-      use.copy(solids)
-      this.g.traverse(o => {
-        const sp = o as THREE.Sprite; if (!sp.isSprite) return
-        const hh = k * (sp.userData.size / 1.5); sp.scale.set(hh * sp.userData.aspect, hh, 1)
-        const h = V(sp.scale.x / 2, sp.scale.y / 2, 0); use.expandByPoint(sp.position.clone().add(h)); use.expandByPoint(sp.position.clone().sub(h))
-      })
+    const use = new THREE.Box3(), mid = solids.getCenter(V(0, 0, 0)), arrows: THREE.Object3D[] = []
+    use.copy(solids)
+    const dims: THREE.Sprite[] = []
+    this.g.traverse(o => {
+      const sp = o as THREE.Sprite; if (!sp.isSprite) return
+      const hh = k * (sp.userData.size / 1.5); sp.scale.set(hh * sp.userData.aspect, hh, 1)
+      const an = sp.userData.anchor as THREE.Vector3 | undefined
+      if (!an) return
+      // push the value out of the drawing, along the side it measures
+      const o2 = an.clone().sub(mid); o2.y = 0; if (o2.lengthSq() < 1e-6) o2.set(1, 0, 0); o2.normalize()
+      const dist = Math.abs(o2.x) * sp.scale.x / 2 + Math.abs(o2.z) * sp.scale.y + k * 1.9
+      sp.position.copy(an.clone().add(o2.multiplyScalar(dist))); sp.position.y = an.y + sp.scale.y * 0.9
+      dims.push(sp)
+    })
+    // labels that would sit on each other are moved apart, up and towards the viewer, so that plan, front and 3D all separate them
+    for (let it = 0; it < 8; it++) {
+      let moved = false
+      for (let i = 0; i < dims.length; i++) for (let j = 0; j < i; j++) {
+        const a = dims[i], c = dims[j]
+        const ox = (a.scale.x + c.scale.x) / 2 - Math.abs(a.position.x - c.position.x)
+        const oy = (a.scale.y + c.scale.y) / 2 - Math.abs(a.position.y - c.position.y)
+        const oz = (a.scale.y + c.scale.y) / 2 - Math.abs(a.position.z - c.position.z)
+        if (ox > 0 && (oy > 0 || oz > 0)) { a.position.y += a.scale.y * 1.15; a.position.z += a.scale.y * 1.15; moved = true }
+      }
+      if (!moved) break
     }
-    const c = use.getCenter(V(0, 0, 0)), s = use.getSize(V(0, 0, 0)).length()
-    this.cam.position.copy(c.clone().add(dir.normalize().multiplyScalar(s * 1.5)))
-    this.ctl.target.copy(c); this.ctl.update()
-    this.ctl.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.g.traverse(o => {
+      const sp = o as THREE.Sprite; if (!sp.isSprite) return
+      const an = sp.userData.anchor as THREE.Vector3 | undefined
+      if (an) {
+        const toA = an.clone().sub(sp.position), len = toA.length(), u = toA.clone().normalize()
+        const start = sp.position.clone().add(u.clone().multiplyScalar(Math.min(len * 0.7, (Math.abs(u.x) * sp.scale.x + Math.abs(u.y) * sp.scale.y) / 2 + 0.05)))
+        const L = start.distanceTo(an)
+        if (L > 0.05) arrows.push(new THREE.ArrowHelper(an.clone().sub(start).normalize(), start, L, sp.userData.color, Math.min(L * 0.5, k * 0.9), k * 0.4))
+      }
+      const h = V(sp.scale.x / 2, sp.scale.y / 2, 0); use.expandByPoint(sp.position.clone().add(h)); use.expandByPoint(sp.position.clone().sub(h))
+    })
+    arrows.forEach(a => { a.traverse(o => { o.userData.ground = true }); this.g.add(a) })
+    this.use.copy(use); this.isoDir = dir.clone()
+    this.frame()
   }
 
   private env(s: Extract<Spec, { kind: 'env' }>) {
