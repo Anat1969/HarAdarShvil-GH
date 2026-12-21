@@ -5,16 +5,16 @@ import { useHome } from '../lib/home'
 import { useLocal } from '../lib/route'
 import { DIR16 } from '../lib/wind'
 import { sideOf } from '../lib/site'
-import { IcoPlay, IcoPause, IcoCamera, IcoHome } from '../icons'
+import { IcoPlay, IcoPause, IcoCamera, IcoHome, IcoWind, IcoCar, IcoLabel } from '../icons'
+import { SunDial, WindRose } from '../ui/Dials'
 
 const SCEN: { id: Scenario; label: string; hint: string }[] = [
   { id: 'existing', label: 'מצב קיים', hint: 'השטח הפתוח כפי שהוא היום, והבתים שסביבו.' },
   { id: 'appendix', label: 'נספח הבינוי', hint: 'הבינוי שהתוכנית מציגה. הנספח מנחה בלבד, ומחייב רק לעניין קווי הבניין.' },
   { id: 'envelope', label: 'המעטפת המחייבת', hint: 'מה שההוראות מתירות בפועל: קווי בניין של 3 מטר וגובה של 25 ו-19 מטר.' },
 ]
-const WINDS = [270, 315, 0, 90, 135, 225]
 /** step in hours per 60 ms tick of the day run, and milliseconds per month of the year run */
-const SPEEDS = [{ label: 'איטי מאוד', step: 1 / 240, year: 3000 }, { label: 'איטי', step: 1 / 60, year: 1800 }, { label: 'רגיל', step: 1 / 16, year: 900 }, { label: 'מהיר', step: 1 / 4, year: 450 }]
+const SPEEDS = [{ label: 'איטי', step: 1 / 60, year: 1800 }, { label: 'רגיל', step: 1 / 24, year: 1100 }, { label: 'מהיר', step: 1 / 8, year: 650 }, { label: 'מהיר מאוד', step: 1 / 3, year: 380 }]
 
 export default function Model() {
   const host = useRef<HTMLDivElement>(null)
@@ -24,7 +24,7 @@ export default function Model() {
   const [st, setSt] = useState<SceneState>({ scenario: 'appendix', month: 12, day: 21, hour: 14, ground: 'sat', wind: false, windFrom: 270, traffic: false, carsPerHour, labels: false, home: home?.id ?? null })
   const [play, setPlay] = useState<'off' | 'day' | 'year'>('off')
   const [view, setView] = useState('air')
-  const [speed, setSpeed] = useLocal<number>('haradar.speed', 1)
+  const [speed, setSpeed] = useLocal<number>('haradar.speed3', 1)
 
   useEffect(() => {
     const s = new SiteScene(host.current!, st)
@@ -73,7 +73,7 @@ export default function Model() {
             <div className="chips">
               <button className="chip" aria-pressed={st.ground === 'sat'} onClick={() => up({ ground: 'sat' })}>צילום אוויר</button>
               <button className="chip" aria-pressed={st.ground === 'plan'} onClick={() => up({ ground: 'plan' })}>ייעודי הקרקע</button>
-              <button className="chip" aria-pressed={st.labels} onClick={() => up({ labels: !st.labels })}>כיתוב</button>
+              <button className="press" aria-pressed={st.labels} onClick={() => up({ labels: !st.labels })}><IcoLabel />כיתוב</button>
             </div>
             <p className="small">{cur.hint}</p>
             {st.ground === 'plan' && <div className="legend"><span><i style={{ background: 'var(--resC)' }} />מגורים ג'</span><span><i style={{ background: 'var(--resA)' }} />מגורים א'</span><span><i style={{ background: 'var(--open)' }} />שטח פתוח</span><span><i style={{ background: 'var(--road)' }} />דרך</span></div>}
@@ -81,18 +81,20 @@ export default function Model() {
           <section>
             <h3>שמש וצל</h3>
             <p className="small">השמש כעת בגובה <b className="num">{Math.max(0, (sun.alt * 180) / Math.PI).toFixed(0)}°</b>, בכיוון <b className="num">{((sun.az * 180) / Math.PI).toFixed(0)}°</b>. זריחה <span className="num">{hm(rise)}</span>, שקיעה <span className="num">{hm(set)}</span>.</p>
-            <div className="chips">{[[12, 'חורף'], [3, 'אביב'], [6, 'קיץ'], [9, 'סתיו']].map(([m, l]) => <button key={m} className="chip" aria-pressed={st.month === m} onClick={() => up({ month: m as number, day: 21 })}>21 ב{MONTHS[(m as number) - 1]} · {l}</button>)}</div>
-            <div className="row"><span className="small">מהירות ההרצה</span><div className="chips">{SPEEDS.map((x, i) => <button key={x.label} className="chip" aria-pressed={speed === i} onClick={() => setSpeed(i)}>{x.label}</button>)}</div></div>
-            <div className="chips">{[8, 10, 12, 14, 16].map(h => <button key={h} className="chip" aria-pressed={st.hour === h} onClick={() => up({ hour: h })}><span className="num">{h}:00</span></button>)}</div>
+            <div className="dialrow">
+              <SunDial hour={st.hour} rise={rise} set={set} onPick={h => { setPlay('off'); up({ hour: h }) }} />
+              <div className="chips wrap seasons">{[[12, 'חורף'], [3, 'אביב'], [6, 'קיץ'], [9, 'סתיו']].map(([m, l]) => <button key={m} className="chip" aria-pressed={st.month === m} onClick={() => up({ month: m as number, day: 21 })} title={`21 ב${MONTHS[(m as number) - 1]}`}>{l}</button>)}</div>
+            </div>
+            <div className="chips" aria-label="מהירות ההרצה"><span className="small">הרצה</span>{SPEEDS.map((x, i) => <button key={x.label} className="chip" aria-pressed={speed === i} onClick={() => setSpeed(i)}>{x.label}</button>)}</div>
           </section>
           <section>
             <h3>רוח ותנועה</h3>
-            <div className="chips"><button className="chip" aria-pressed={st.wind} onClick={() => up({ wind: !st.wind })}>זרימת רוח</button><button className="chip" aria-pressed={st.traffic} onClick={() => up({ traffic: !st.traffic, scenario: st.scenario === 'existing' ? 'appendix' : st.scenario })}>תנועת רכבים</button></div>
-            {st.wind && <><div className="chips">{WINDS.map(w => <button key={w} className="chip" aria-pressed={st.windFrom === w} onClick={() => up({ windFrom: w })}>מ{DIR16[w / 22.5]}</button>)}</div><p className="small">כחול: רוח חלשה מהרגיל. אדום: רוח מואצת. המחשה מפושטת, לא בדיקת רוחות הנדסית.</p></>}
+            <div className="chips"><button className="press" aria-pressed={st.wind} onClick={() => up({ wind: !st.wind })}><IcoWind />זרימת רוח</button><button className="press" aria-pressed={st.traffic} onClick={() => up({ traffic: !st.traffic, scenario: st.scenario === 'existing' ? 'appendix' : st.scenario })}><IcoCar />תנועת רכבים</button></div>
+            {st.wind && <div className="dialrow"><WindRose from={st.windFrom} onPick={d => up({ windFrom: d })} /><p className="small">רוח מ<b>{DIR16[st.windFrom / 22.5]}</b>. כחול: חלשה מהרגיל. אדום: מואצת. המחשה מפושטת, לא בדיקת רוחות הנדסית.</p></div>}
           </section>
           <section>
             <h3>נקודת מבט</h3>
-            <div className="chips">{VIEWS.map(v => <button key={v.id} className="chip" aria-pressed={view === v.id} onClick={() => { setView(v.id); sc.current?.setView(v.id) }}>{v.label}</button>)}</div>
+            <div className="chips wrap">{VIEWS.map(v => <button key={v.id} className="chip" aria-pressed={view === v.id} onClick={() => { setView(v.id); sc.current?.setView(v.id) }}>{v.label}</button>)}</div>
             <div className="note"><b>הבית שלי:</b> לחיצה כפולה על בית במודל מסמנת אותו. {home ? <>נבחר בית ב{sideOf(home.c)} המתחם, <span className="num">{home.dist.toFixed(0)}</span> מטר מגבול התוכנית.</> : 'עדיין לא נבחר בית.'}</div>
             <div className="row">
               <button className="press" disabled={!home} onClick={() => { setView('home'); home && sc.current?.viewFrom(home) }}><IcoHome />המבט מהבית שלי</button>

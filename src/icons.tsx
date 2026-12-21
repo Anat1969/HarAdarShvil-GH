@@ -21,3 +21,8 @@ export const IcoCut = () => <I><path d="M3 18h18" /><path d="M5 18V9l4-3 4 3v9" 
 export const IcoReply = () => <I><path d="M3 4h12v8H9l-3 3v-3H3z" /><path d="M18 9h3v8h-2v3l-3-3h-5v-2" /></I>
 export const IcoEdit = () => <I><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></I>
 export const IcoLaw = () => <I><path d="M12 3v18M6 21h12" /><path d="M5 7h14" /><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" /></I>
+export const IcoPlan = () => <I><rect x="4" y="5" width="16" height="14" /><path d="M4 12h16M12 5v14" /></I>
+export const IcoFront = () => <I><path d="M4 20V8h16v12" /><path d="M2 20h20M9 20v-6h6v6" /></I>
+export const IcoSection = () => <I><path d="M4 20V6h16v14" /><path d="M2 20h20M12 3v18" strokeDasharray="2 2" /><path d="M7 10h3M14 10h3M7 14h3M14 14h3" /></I>
+export const IcoLabel = () => <I><path d="M4 12V4h8l8 8-8 8z" /><circle cx="8" cy="8" r="1" /></I>
+export const IcoLayers = () => <I><path d="M12 3 3 8l9 5 9-5z" /><path d="M3 12l9 5 9-5M3 16l9 5 9-5" /></I>

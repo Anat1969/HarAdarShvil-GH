@@ -170,27 +170,79 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
   @page { size: A4; margin: 22mm 20mm; }
 }
 
-/* Two kinds of buttons. Content buttons (chips, the bar, the main calls to action, on/off toggles) have depth: a soft shadow that
-   deepens and lifts as the pointer comes near (--near is set by useProximity, 0 far, 1 touching). Operation buttons (copy, download,
-   print, edit, show in model) are bare: an icon and a small word, no background, to the side. */
-.chip, .nav a, .press.primary, .press[aria-pressed] {
-  position: relative; --near: 0;
+/* Colour by topic: each page has a tone, used for the kicker, the open button, the pressed state and the shadow. Soft, never loud. */
+:root { --tone: #7a1f2b; --tone-soft: #f6ecee; }
+[data-topic='model'] { --tone: #3f6f95; --tone-soft: #e8f0f6; } [data-topic='sections'] { --tone: #5b6f8c; --tone-soft: #ecf0f5; }
+[data-topic='shade'] { --tone: #a8761a; --tone-soft: #faf1dc; } [data-topic='wind'] { --tone: #2c7d86; --tone-soft: #e5f3f4; }
+[data-topic='traffic'] { --tone: #b9553b; --tone-soft: #faebe6; } [data-topic='facilities'] { --tone: #3d7d4e; --tone-soft: #e8f3ea; }
+[data-topic='horaot'] { --tone: #7a1f2b; --tone-soft: #f6ecee; } [data-topic='objection'] { --tone: #8a2a32; --tone-soft: #f8eced; }
+[data-topic='reply'] { --tone: #67508f; --tone-soft: #efebf6; } [data-topic='sources'] { --tone: #6b6b64; --tone-soft: #f0efea; }
+.nav a[href='#/model'] { --tone: #3f6f95; } .nav a[href='#/sections'] { --tone: #5b6f8c; } .nav a[href='#/shade'] { --tone: #a8761a; } .nav a[href='#/wind'] { --tone: #2c7d86; }
+.nav a[href='#/traffic'] { --tone: #b9553b; } .nav a[href='#/facilities'] { --tone: #3d7d4e; } .nav a[href='#/horaot'] { --tone: #7a1f2b; } .nav a[href='#/objection'] { --tone: #8a2a32; }
+.nav a[href='#/reply'] { --tone: #67508f; } .nav a[href='#/sources'] { --tone: #6b6b64; } .nav a[href='#/open'] { --tone: #7a1f2b; }
+.kicker { color: var(--tone); }
+mark, .hx-insight mark { background: linear-gradient(transparent 55%, var(--mark) 55%); }
+
+/* Content buttons (the bar, chips, the main calls to action) have no fill: they are a word with a soft shadow that
+   deepens and rises as the pointer comes near (--near, 0 far to 1 touching, set by useProximity). The chosen one is tinted in the tone of the page. */
+.chip, .nav a, .press.primary {
+  position: relative; --near: 0; background: transparent; border-radius: 8px; color: var(--ink);
   transform: translateY(calc(var(--near) * -2px));
-  box-shadow: 0 calc(1px + var(--near) * 5px) calc(3px + var(--near) * 11px) rgba(0,0,0,calc(.10 + var(--near) * .10));
-  transition: transform .14s ease-out, box-shadow .14s ease-out, background .15s;
+  box-shadow: 0 1px 2px rgba(0,0,0,.07), 0 calc(1px + var(--near) * 5px) calc(4px + var(--near) * 12px) color-mix(in srgb, var(--tone) calc(10% + var(--near) * 18%), transparent);
+  transition: transform .11s ease-out, box-shadow .11s ease-out, background .12s, color .12s;
 }
-.chip:active, .nav a:active, .press.primary:active, .press[aria-pressed]:active { transform: translateY(1px) scale(.98); box-shadow: inset 0 2px 5px rgba(0,0,0,.2); }
+.chip { font-size: 13px; padding: 3px 9px; letter-spacing: -.005em; }
+.chip:hover, .nav a:hover, .press.primary:hover { background: color-mix(in srgb, var(--tone-soft) 55%, transparent); }
+.chip[aria-pressed='true'], .nav a[aria-current='page'], .press.primary { background: var(--tone-soft); color: var(--tone); font-weight: 600; }
+.chip[aria-pressed='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 35%, transparent), 0 2px 8px color-mix(in srgb, var(--tone) 22%, transparent); }
+.nav a { padding: 6px 10px; font-size: 14px; border-radius: 8px; } .nav a .ico { color: var(--tone); }
+.nav a[aria-current='page'] .ico { color: var(--tone); }
+.chip[aria-pressed='true'] .hx-n { color: var(--tone); }
+.chip:active, .nav a:active, .press.primary:active { transform: translateY(1px) scale(.98); box-shadow: inset 0 2px 5px rgba(0,0,0,.14); }
 .nav a[aria-current='page'] { transform: none; }
-.press:not(.primary):not([aria-pressed]) {
-  background: transparent; box-shadow: none; padding: 3px 8px; font-size: 13.5px; font-weight: 400; color: var(--ink2); gap: 5px;
-  transition: color .15s, background .15s;
+.press.primary { padding: 6px 12px; font-weight: 600; }
+.press.primary:hover { background: var(--tone-soft); }
+
+/* Operation buttons (copy, download, print, layers, views): an icon and a small word, no frame, no fill. Pressed = the tone of the page. */
+.press:not(.primary) {
+  background: transparent; box-shadow: none; padding: 3px 7px; font-size: 13px; font-weight: 400; color: var(--ink2); gap: 5px; border-radius: 6px;
+  transition: color .12s, background .12s;
 }
-.press:not(.primary):not([aria-pressed]) .ico { width: 16px; height: 16px; }
-.press:not(.primary):not([aria-pressed]):hover { color: var(--ink); background: rgba(0,0,0,.05); }
-.press:not(.primary):not([aria-pressed]):active { background: rgba(0,0,0,.1); box-shadow: none; }
+.press:not(.primary) .ico { width: 16px; height: 16px; color: var(--tone); }
+.press:not(.primary):hover { box-shadow: none; color: var(--ink); background: color-mix(in srgb, var(--tone) 8%, transparent); }
+.press:not(.primary):active { background: color-mix(in srgb, var(--tone) 16%, transparent); box-shadow: none; }
+.press[aria-pressed='true']:not(.primary) { color: var(--tone); background: color-mix(in srgb, var(--tone) 11%, transparent); font-weight: 600; }
 .press:disabled { opacity: .4; box-shadow: none; transform: none; cursor: default; }
 .hx-act, .hx-tools { gap: 2px; }
-@media (prefers-reduced-motion: reduce) { .chip, .nav a, .press.primary, .press[aria-pressed] { transform: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .chip, .nav a, .press.primary { transform: none; transition: none; } }
+
+/* Buttons of one rank share one row: they stretch to fill it and scroll sideways rather than drop to a second line. .wrap opts out. */
+.chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 3px 9px; margin: -6px -3px -9px; gap: 5px; }
+.chips { min-width: 0; max-width: 100%; }
+.chips::-webkit-scrollbar { display: none; }
+.chips > .chip { flex: 1 1 auto; text-align: center; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; } .chips.wrap > .chip { flex: 0 1 auto; }
+
+/* The clock and the compass rose set the hour and the wind direction, instead of a row of buttons. */
+.dialrow { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: center; }
+.dial { width: 104px; height: 104px; touch-action: none; cursor: pointer; user-select: none; outline-offset: 2px; }
+.dial-face { fill: #fff; stroke: color-mix(in srgb, var(--tone) 22%, transparent); stroke-width: 1; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--tone) 22%, transparent)); }
+.dial-day { fill: none; stroke: color-mix(in srgb, var(--tone) 38%, #fff); stroke-width: 7; stroke-linecap: round; opacity: .55; }
+.dial-tick { stroke: var(--ink3); stroke-width: .8; } .dial-n { font-size: 9px; fill: var(--ink2); font-family: var(--num); }
+.dial-hand { stroke: var(--tone); stroke-width: 1.6; stroke-linecap: round; } .dial-hub { fill: var(--tone); }
+.dial-sun { fill: #f2b632; stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 1px 3px rgba(0,0,0,.3)); transition: cx .12s, cy .12s; }
+.rose-petal { fill: color-mix(in srgb, var(--tone) 12%, #fff); stroke: color-mix(in srgb, var(--tone) 35%, transparent); stroke-width: .8; cursor: pointer; transition: fill .12s, transform .12s; transform-origin: 52px 52px; outline: none; }
+.rose-petal:hover, .rose-petal:focus-visible { fill: color-mix(in srgb, var(--tone) 28%, #fff); }
+.rose-petal.on { fill: var(--tone); }
+
+/* On the model the controls do not cover it: the time bar is glass, small and quiet. */
+.timebar { background: rgba(255,255,255,.42); backdrop-filter: blur(6px); box-shadow: none; padding: 3px 10px; }
+.timebar .clock { font-size: 18px; min-width: 52px; }
+.hud .title { background: rgba(255,255,255,.62); box-shadow: none; }
+.scene-label { background: rgba(255,255,255,.6); }
+
+.hx-views { display: flex; gap: 2px; flex-wrap: nowrap; justify-content: space-between; }
+.hx-views .press { flex: 1 1 auto; justify-content: center; }
 .mic .field { display: block; }
 
 /* reply: the council's letter on one side, the answer on the other. The colour of the edge is the verdict. */
@@ -272,3 +324,6 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
 }
 @media print { .hx-grid { display: block; } .hx-e { box-shadow: none; border-bottom: 1px solid #ccc; margin-bottom: 8pt; } .hx-text { font-size: 11.5pt; } .hit, .hx-insight mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .hx-no { display: inline-block; background: var(--rule-soft); padding: 0 7px; margin-inline-end: 6px; font-size: 14px; }
+.seasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px; margin: 0; overflow: visible; }
+.stack { grid-template-columns: minmax(0, 1fr); }
+.work > *, .card, .panel > * { min-width: 0; }

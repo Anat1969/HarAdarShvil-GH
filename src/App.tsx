@@ -36,6 +36,7 @@ export default function App() {
   useProximity()
   const path = route.split('?')[0]
   // the bar scrolls sideways on a phone: keep the button of the open page in sight
+  useEffect(() => { document.documentElement.dataset.topic = path.slice(1) || 'cover' }, [path])
   useEffect(() => { document.querySelector('.nav a[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [path])
   return (
     <>
