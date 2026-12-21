@@ -96,7 +96,7 @@ export default function Model() {
             <div className="note"><b>הבית שלי:</b> לחיצה כפולה על בית במודל מסמנת אותו. {home ? <>נבחר בית ב{sideOf(home.c)} המתחם, <span className="num">{home.dist.toFixed(0)}</span> מטר מגבול התוכנית.</> : 'עדיין לא נבחר בית.'}</div>
             <div className="row">
               <button className="press" disabled={!home} onClick={() => { setView('home'); home && sc.current?.viewFrom(home) }}><IcoHome />המבט מהבית שלי</button>
-              <button className="press primary" onClick={shot}><IcoCamera />שמירת הדמיה</button>
+              <button className="press" onClick={shot}><IcoCamera />שמירת הדמיה</button>
             </div>
           </section>
           <p className="small">המבנים המוצעים משורטטים לפי תשריט הניקוז בקנה מידה 1:500 ולפי החתכים שבמסמך הסביבתי. בתי השכונה לפי OpenStreetMap, בגובה משוער. פירוט ב<a href="#/sources">מקורות</a>.</p>

@@ -170,27 +170,27 @@ canvas.map { width: 100%; height: auto; display: block; background: #f7f6f1; box
   @page { size: A4; margin: 22mm 20mm; }
 }
 
-/* Buttons announce themselves with motion and shadow, not with a different look: a soft ring that radiates now and then,
-   a lift on hover, a press on click. The ring is a pseudo element, so the button's own shadow and colours stay as they are. */
-.press, .chip, .nav a { position: relative; }
-.press, .chip, .nav a, .mic .micbtn { transition: transform .18s ease, box-shadow .18s ease, background .15s; }
-.press::after, .chip:not([aria-pressed='true'])::after, .nav a:not([aria-current='page'])::after, .mic .micbtn::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  animation: ring 3.6s ease-out infinite; animation-delay: var(--d, 0s);
+/* Two kinds of buttons. Content buttons (chips, the bar, the main calls to action, on/off toggles) have depth: a soft shadow that
+   deepens and lifts as the pointer comes near (--near is set by useProximity, 0 far, 1 touching). Operation buttons (copy, download,
+   print, edit, show in model) are bare: an icon and a small word, no background, to the side. */
+.chip, .nav a, .press.primary, .press[aria-pressed] {
+  position: relative; --near: 0;
+  transform: translateY(calc(var(--near) * -2px));
+  box-shadow: 0 calc(1px + var(--near) * 5px) calc(3px + var(--near) * 11px) rgba(0,0,0,calc(.10 + var(--near) * .10));
+  transition: transform .14s ease-out, box-shadow .14s ease-out, background .15s;
 }
-.press:not([aria-pressed='true'])::after { animation-name: ring; }
-.press[aria-pressed='true']::after { display: none; }
-.press.primary::after { animation-name: ringStrong; animation-duration: 2.6s; }
-.chips > :nth-child(3n+2), .nav a:nth-child(3n+2), .row > .press:nth-of-type(3n+2) { --d: 1.1s; }
-.chips > :nth-child(3n), .nav a:nth-child(3n), .row > .press:nth-of-type(3n) { --d: 2.2s; }
-@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(122,31,43,.5); } 22% { box-shadow: 0 0 0 9px rgba(122,31,43,0); } 100% { box-shadow: 0 0 0 9px rgba(122,31,43,0); } }
-@keyframes ringStrong { 0% { box-shadow: 0 0 0 0 rgba(122,31,43,.7); } 28% { box-shadow: 0 0 0 12px rgba(122,31,43,0); } 100% { box-shadow: 0 0 0 12px rgba(122,31,43,0); } }
-.press:hover, .chip:hover, .nav a:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,.2); }
-.nav a[aria-current='page']:hover { box-shadow: none; transform: none; }
-.press:hover::after, .chip:hover::after, .nav a:hover::after, .mic .micbtn:hover::after { animation: none; }
-.press:active, .chip:active, .nav a:active { transform: translateY(1px) scale(.97); }
-.press:disabled, .press:disabled::after { transform: none; animation: none; box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { .press::after, .chip::after, .nav a::after, .mic .micbtn::after { animation: none !important; } .press:hover, .chip:hover, .nav a:hover { transform: none; } }
+.chip:active, .nav a:active, .press.primary:active, .press[aria-pressed]:active { transform: translateY(1px) scale(.98); box-shadow: inset 0 2px 5px rgba(0,0,0,.2); }
+.nav a[aria-current='page'] { transform: none; }
+.press:not(.primary):not([aria-pressed]) {
+  background: transparent; box-shadow: none; padding: 3px 8px; font-size: 13.5px; font-weight: 400; color: var(--ink2); gap: 5px;
+  transition: color .15s, background .15s;
+}
+.press:not(.primary):not([aria-pressed]) .ico { width: 16px; height: 16px; }
+.press:not(.primary):not([aria-pressed]):hover { color: var(--ink); background: rgba(0,0,0,.05); }
+.press:not(.primary):not([aria-pressed]):active { background: rgba(0,0,0,.1); box-shadow: none; }
+.press:disabled { opacity: .4; box-shadow: none; transform: none; cursor: default; }
+.hx-act, .hx-tools { gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .chip, .nav a, .press.primary, .press[aria-pressed] { transform: none; transition: none; } }
 .mic .field { display: block; }
 
 /* reply: the council's letter on one side, the answer on the other. The colour of the edge is the verdict. */

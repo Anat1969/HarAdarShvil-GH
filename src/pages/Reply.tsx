@@ -202,7 +202,7 @@ export default function Reply() {
           <div className="row noprint">
             <button className="press" onClick={copy}><IcoCopy />העתקה</button>
             <button className="press" onClick={word}><IcoDown />Word</button>
-            <button className="press primary" onClick={() => window.print()} title="הדפסה או שמירה כ-PDF"><IcoPrint />PDF</button>
+            <button className="press" onClick={() => window.print()} title="הדפסה או שמירה כ-PDF"><IcoPrint />PDF</button>
             <span className="small">{msg}</span>
           </div>
           <div className="paper reply-paper" ref={paper} contentEditable suppressContentEditableWarning dangerouslySetInnerHTML={{ __html: letterHtml() }} />
@@ -214,7 +214,7 @@ export default function Reply() {
           <h3>גרסה קצרה לקבוצות התושבים</h3>
           <p className="small">שבע נקודות בשפה פשוטה, כל אחת עם נושא. בוואטסאפ ההדגשות נשארות מודגשות. מרקר צהוב קיים רק כאן, ב-Word ובהדפסה.</p>
           <div className="row">
-            <button className="press primary" onClick={copyPost}><IcoCopy />העתקה לוואטסאפ</button>
+            <button className="press" onClick={copyPost}><IcoCopy />העתקה לוואטסאפ</button>
             <button className="press" onClick={word}><IcoDown />Word</button>
             <button className="press" onClick={() => window.print()}><IcoPrint />PDF</button>
           </div>
