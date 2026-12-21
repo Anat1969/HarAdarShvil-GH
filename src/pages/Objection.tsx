@@ -224,7 +224,7 @@ export default function Objection() {
             <button className="press" onClick={copy} title="העתקה"><IcoCopy />העתקה</button>
             <button className="press" onClick={word} title="הורדה כקובץ Word"><IcoDown />Word</button>
             <button className="press" onClick={both} title="הורדת כתב ההתנגדות והפוסט יחד"><IcoDown />המכתב והפוסט</button>
-            <button className="press primary" onClick={() => window.print()} title="הדפסה או שמירה כ-PDF"><IcoPrint />PDF</button>
+            <button className="press" onClick={() => window.print()} title="הדפסה או שמירה כ-PDF"><IcoPrint />PDF</button>
           </div>
           {(msg || missing.length > 0) && <div className="small noprint">{msg || <>חסר: {missing.join(', ')}. המקומות החסרים מסומנים בצהוב במסמך.</>}</div>}
           <div ref={paper} className="paper" contentEditable suppressContentEditableWarning dir="rtl" lang="he" aria-label="המסמך, ניתן לעריכה" />

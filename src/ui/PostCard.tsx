@@ -88,7 +88,7 @@ export default function PostCard({ data }: { data: PostData }) {
   void ready
   return (
     <div className="card stack">
-      <div className="row"><h3 className="grow">הפוסט כתמונה לשיתוף</h3><button className="press primary" onClick={png}><IcoDown />PNG</button><button className="press" onClick={svg} title="קובץ וקטורי לעריכה בקנבה, פיגמה או אילוסטרייטור"><IcoDown />SVG לעריכה</button></div>
+      <div className="row"><h3 className="grow">הפוסט כתמונה לשיתוף</h3><button className="press" onClick={png}><IcoDown />PNG</button><button className="press" onClick={svg} title="קובץ וקטורי לעריכה בקנבה, פיגמה או אילוסטרייטור"><IcoDown />SVG לעריכה</button></div>
       <canvas ref={cv} style={{ width: 'auto', maxWidth: '100%', maxHeight: 'min(68vh, 620px)', objectFit: 'contain', boxShadow: 'var(--shadow2)', alignSelf: 'center' }} aria-label="הפוסט כתמונה" />
       <p className="small">תמונה אחת לשיתוף בקבוצות ובוואטסאפ. כל מספר בה נלקח מהדפים באפליקציה, ורמת הידע שלו רשומה בפינת הלוח. לעריכה בקנבה אפשר להוריד SVG.</p>
     </div>

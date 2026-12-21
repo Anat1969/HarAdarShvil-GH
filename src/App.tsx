@@ -1,5 +1,6 @@
 import { lazy, Suspense, createElement, useEffect } from 'react'
 import { useRoute } from './lib/route'
+import { useProximity } from './lib/proximity'
 import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoReply, IcoLaw } from './icons'
 import Cover from './pages/Cover'
 import Open from './pages/Open'
@@ -32,6 +33,7 @@ const NAV = [
 
 export default function App() {
   const route = useRoute()
+  useProximity()
   const path = route.split('?')[0]
   // the bar scrolls sideways on a phone: keep the button of the open page in sight
   useEffect(() => { document.querySelector('.nav a[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [path])

@@ -40,7 +40,7 @@ export default function Sources() {
         <div className="card stack">
           <div className="row"><h2 className="grow">המיקום במפת גוגל</h2><span className="tag fact">מעוגן לרשת ישראל</span></div>
           <iframe title="מיקום התוכנית במפת גוגל" loading="lazy" style={{ width: '100%', aspectRatio: '1.618', border: 0 }} src={`https://www.google.com/maps?q=${LAT.toFixed(5)},${LON.toFixed(5)}&z=18&t=k&output=embed`} />
-          <div className="row"><button className="press primary" onClick={downloadKml}><IcoDown />קובץ לגוגל ארץ</button><a className="press" href={`https://earth.google.com/web/@${LAT.toFixed(5)},${LON.toFixed(5)},860a,600d,35y,60h,60t,0r`} target="_blank" rel="noreferrer">לפתוח את גוגל ארץ</a></div>
+          <div className="row"><button className="press" onClick={downloadKml}><IcoDown />קובץ לגוגל ארץ</button><a className="press" href={`https://earth.google.com/web/@${LAT.toFixed(5)},${LON.toFixed(5)},860a,600d,35y,60h,60t,0r`} target="_blank" rel="noreferrer">לפתוח את גוגל ארץ</a></div>
           <p className="small">הקובץ מכיל את <b>נפחי הבניינים בגובהם המוחלט</b>. בגוגל ארץ: קובץ, ייבוא קובץ KML, והבניינים מופיעים על הטופוגרפיה ועל צילום האוויר של גוגל. המודל שבאפליקציה מוצב על צילום אוויר של Esri, כי שכבת הצילום של גוגל דורשת מפתח בתשלום.</p>
         </div>
       </div>
