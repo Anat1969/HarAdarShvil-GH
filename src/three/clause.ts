@@ -20,6 +20,9 @@ export class ClauseScene {
   private isoDir = V(0.9, 0.62, 1.15)
   private use = new THREE.Box3()
   private clip = new THREE.Plane(V(0, 0, -1), 0)
+  private labs: { p: THREE.Vector3; color: string; leader: boolean; el: HTMLElement; ln: SVGLineElement; w: number; h: number }[] = []
+  private layer: HTMLElement
+  private svg: SVGSVGElement
   private caps: THREE.Object3D[] = []
   private g = new THREE.Group()
   private u = 1
@@ -35,10 +38,14 @@ export class ClauseScene {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc8b8, 1.5))
     const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-30, 60, 40); this.scene.add(sun)
     this.r.localClippingEnabled = true
+    this.layer = document.createElement('div'); this.layer.className = 'hx-labs'
+    this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    this.svg.innerHTML = '<defs><marker id="hx-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>'
+    this.layer.appendChild(this.svg); el.appendChild(this.layer)
     this.bind(this.cam)
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(el)
     this.size()
-    const loop = () => { this.raf = requestAnimationFrame(loop); this.ctl.update(); this.r.render(this.scene, this.cur) }
+    const loop = () => { this.raf = requestAnimationFrame(loop); this.ctl.update(); this.r.render(this.scene, this.cur); this.layout() }
     loop()
   }
 
@@ -55,6 +62,43 @@ export class ClauseScene {
     this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.08
     this.ctl.autoRotateSpeed = 1.6
     this.ctl.addEventListener('start', () => { this.ctl.autoRotate = false })
+  }
+  /** screen-space layout of the labels: out from the drawing, then pushed apart until none touch */
+  private layout() {
+    const W = this.el.clientWidth, H = this.el.clientHeight
+    if (!W || !H || !this.labs.length) return
+    const proj = (p: THREE.Vector3) => { const v = p.clone().project(this.cur); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, ok: v.z < 1 } }
+    const c = proj(this.use.getCenter(V(0, 0, 0)))
+    const L = this.labs.map(l => {
+      if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight }
+      const a = proj(l.p); let dx = a.x - c.x, dy = a.y - c.y; const n = Math.hypot(dx, dy)
+      if (n < 1) { dx = 0; dy = -1 } else { dx /= n; dy /= n }
+      const off = (l.leader ? 30 : 12) + Math.abs(dx) * l.w / 2 + Math.abs(dy) * l.h / 2
+      return { l, a, x: a.x + dx * off, y: a.y + dy * off }
+    })
+    for (let it = 0; it < 24; it++) {
+      let moved = false
+      for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) {
+        const A = L[i], B = L[j]
+        const ox = (A.l.w + B.l.w) / 2 + 6 - Math.abs(A.x - B.x), oy = (A.l.h + B.l.h) / 2 + 5 - Math.abs(A.y - B.y)
+        if (ox > 0 && oy > 0) {
+          moved = true
+          if (oy <= ox * 0.8) { const d = (A.y >= B.y ? 1 : -1) * oy / 2; A.y += d; B.y -= d } else { const d = (A.x >= B.x ? 1 : -1) * ox / 2; A.x += d; B.x -= d }
+        }
+      }
+      for (const q of L) { q.x = Math.min(W - q.l.w / 2 - 2, Math.max(q.l.w / 2 + 2, q.x)); q.y = Math.min(H - q.l.h / 2 - 2, Math.max(q.l.h / 2 + 2, q.y)) }
+      if (!moved) break
+    }
+    for (const q of L) {
+      q.l.el.style.transform = `translate(${(q.x - q.l.w / 2).toFixed(1)}px,${(q.y - q.l.h / 2).toFixed(1)}px)`
+      q.l.el.style.visibility = q.a.ok ? 'visible' : 'hidden'
+      if (!q.l.leader) continue
+      const dx = q.a.x - q.x, dy = q.a.y - q.y, n = Math.hypot(dx, dy) || 1
+      const t = Math.min(q.l.w / 2 / (Math.abs(dx) || 1e-6), q.l.h / 2 / (Math.abs(dy) || 1e-6))
+      const gone = !q.a.ok || t * n >= n - 4
+      q.l.ln.style.display = gone ? 'none' : ''
+      q.l.ln.setAttribute('x1', String(q.x + dx * t)); q.l.ln.setAttribute('y1', String(q.y + dy * t)); q.l.ln.setAttribute('x2', String(q.a.x)); q.l.ln.setAttribute('y2', String(q.a.y))
+    }
   }
   private hatch() {
     const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!
@@ -88,7 +132,7 @@ export class ClauseScene {
     }
     if (this.view === 'iso') {
       this.bind(this.cam)
-      this.cam.position.copy(c.clone().add(this.isoDir.clone().normalize().multiplyScalar(diag * 1.5)))
+      this.cam.position.copy(c.clone().add(this.isoDir.clone().normalize().multiplyScalar(diag * 1.7)))
       this.ctl.target.copy(c); this.ctl.update(); this.ctl.autoRotate = !calm
       return
     }
@@ -102,7 +146,7 @@ export class ClauseScene {
     const b = new THREE.Box3()
     for (const x of [this.use.min.x, this.use.max.x]) for (const y of [this.use.min.y, this.use.max.y]) for (const z of [this.use.min.z, this.use.max.z]) b.expandByPoint(V(x, y, z).applyMatrix4(inv))
     const w = b.max.x - b.min.x, h = b.max.y - b.min.y, asp = (this.el.clientWidth || 300) / (this.el.clientHeight || 300)
-    const hh = Math.max(h, w / asp) / 2 * 1.1, cx = (b.max.x + b.min.x) / 2, cy = (b.max.y + b.min.y) / 2
+    const hh = Math.max(h, w / asp) / 2 * 1.3, cx = (b.max.x + b.min.x) / 2, cy = (b.max.y + b.min.y) / 2
     this.ortho.left = cx - hh * asp; this.ortho.right = cx + hh * asp; this.ortho.top = cy + hh; this.ortho.bottom = cy - hh
     this.ortho.zoom = 1; this.ortho.updateProjectionMatrix()
     this.ctl.target.copy(c); this.ctl.update(); this.ctl.autoRotate = false
@@ -126,19 +170,13 @@ export class ClauseScene {
     if (dashed) l.computeLineDistances()
     return this.add(l)
   }
-  /** text that always faces the viewer */
-  private tag(text: string, p: THREE.Vector3, color = '#1d1d1b', size = 1.5) {
-    const c = document.createElement('canvas'); const g = c.getContext('2d')!
-    const px = 40; g.font = `500 ${px}px Assistant, system-ui, sans-serif`; g.direction = 'rtl'
-    const w = Math.ceil(g.measureText(text).width) + 28; c.width = w; c.height = px + 22
-    g.font = `500 ${px}px Assistant, system-ui, sans-serif`; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillStyle = 'rgba(255,255,255,.58)'; g.fillRect(0, 0, c.width, c.height)
-    g.fillStyle = color; g.fillRect(0, 0, 4, c.height)
-    g.fillText(text, c.width / 2, c.height / 2 + 2)
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }))
-    s.userData.size = size; s.userData.aspect = c.width / c.height; const hh = size * this.u; s.scale.set(hh * c.width / c.height, hh, 1); s.position.copy(p); s.renderOrder = 10
-    return this.add(s)
+  /** a label: HTML over the canvas, so the text is sharp and bold, and layout() keeps the labels off each other and off the drawing */
+  private tag(text: string, p: THREE.Vector3, color = '#1d1d1b', leader = false) {
+    const el = document.createElement('div'); el.className = 'hx-lab'; el.textContent = text; el.style.borderInlineStartColor = color
+    this.layer.appendChild(el)
+    const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', '1.4'); ln.setAttribute('marker-end', 'url(#hx-arr)')
+    if (leader) this.svg.appendChild(ln)
+    this.labs.push({ p: p.clone(), color, leader, el, ln, w: 0, h: 0 })
   }
   /** a measured distance: a line with end ticks and its value */
   private dim(a: THREE.Vector3, b: THREE.Vector3, text: string, color = ACC, tick = V(0, 0, 0), lab = V(0, 0, 0)) {
@@ -147,8 +185,7 @@ export class ClauseScene {
     ;[a, b].forEach(p => this.line([p.clone().sub(t), p.clone().add(t)], color))
     // the value sits outside the drawing, joined to the measure by an arrow; show() puts it there
     const mid = a.clone().add(b).multiplyScalar(0.5)
-    const sp = this.tag(text, mid.clone().add(lab.clone().multiplyScalar(0.0)), '#' + color.toString(16).padStart(6, '0'))
-    sp.userData.anchor = mid; sp.userData.color = color
+    void lab; this.tag(text, mid, '#' + color.toString(16).padStart(6, '0'), true)
     ;[[a, b], [b, a]].forEach(([p, q]) => { const d = q.clone().sub(p); if (d.length() < 0.01) return; const ah = this.add(new THREE.ArrowHelper(d.normalize(), p, Math.min(d.length() / 2, 1.2 * this.u), color, 0.7 * this.u, 0.35 * this.u)); ah.traverse(o => { o.userData.ground = true }) })
   }
   private ground(w: number, d: number, color = 0xe9e7de, opacity = 0.6) {
@@ -165,7 +202,8 @@ export class ClauseScene {
 
   /* ----- one builder per kind ----- */
   show(spec: Spec) {
-    this.g.clear();
+    this.g.clear()
+    this.labs.forEach(l => { l.el.remove(); l.ln.remove() }); this.labs = []
     let dir = V(0.9, 0.62, 1.15)
     switch (spec.kind) {
       case 'env': this.u = Math.max(spec.w, spec.h) / 24; this.env(spec); break
@@ -177,48 +215,9 @@ export class ClauseScene {
       case 'power': this.u = 1.6; this.power(spec); dir = V(0.5, 0.95, 1.1); break
       case 'tree': this.u = 0.5; this.tree(spec); break
     }
-    // labels are sized against the solid parts, so they read about the same in every model
-    const solids = new THREE.Box3()
-    this.g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.ground) solids.expandByObject(o) })
-    const k = solids.getSize(V(0, 0, 0)).length() * 0.064
-    const use = new THREE.Box3(), mid = solids.getCenter(V(0, 0, 0)), arrows: THREE.Object3D[] = []
-    use.copy(solids)
-    const dims: THREE.Sprite[] = []
-    this.g.traverse(o => {
-      const sp = o as THREE.Sprite; if (!sp.isSprite) return
-      const hh = k * (sp.userData.size / 1.5); sp.scale.set(hh * sp.userData.aspect, hh, 1)
-      const an = sp.userData.anchor as THREE.Vector3 | undefined
-      if (!an) return
-      // push the value out of the drawing, along the side it measures
-      const o2 = an.clone().sub(mid); o2.y = 0; if (o2.lengthSq() < 1e-6) o2.set(1, 0, 0); o2.normalize()
-      const dist = Math.abs(o2.x) * sp.scale.x / 2 + Math.abs(o2.z) * sp.scale.y + k * 1.9
-      sp.position.copy(an.clone().add(o2.multiplyScalar(dist))); sp.position.y = an.y + sp.scale.y * 0.9
-      dims.push(sp)
-    })
-    // labels that would sit on each other are moved apart, up and towards the viewer, so that plan, front and 3D all separate them
-    for (let it = 0; it < 8; it++) {
-      let moved = false
-      for (let i = 0; i < dims.length; i++) for (let j = 0; j < i; j++) {
-        const a = dims[i], c = dims[j]
-        const ox = (a.scale.x + c.scale.x) / 2 - Math.abs(a.position.x - c.position.x)
-        const oy = (a.scale.y + c.scale.y) / 2 - Math.abs(a.position.y - c.position.y)
-        const oz = (a.scale.y + c.scale.y) / 2 - Math.abs(a.position.z - c.position.z)
-        if (ox > 0 && (oy > 0 || oz > 0)) { a.position.y += a.scale.y * 1.15; a.position.z += a.scale.y * 1.15; moved = true }
-      }
-      if (!moved) break
-    }
-    this.g.traverse(o => {
-      const sp = o as THREE.Sprite; if (!sp.isSprite) return
-      const an = sp.userData.anchor as THREE.Vector3 | undefined
-      if (an) {
-        const toA = an.clone().sub(sp.position), len = toA.length(), u = toA.clone().normalize()
-        const start = sp.position.clone().add(u.clone().multiplyScalar(Math.min(len * 0.7, (Math.abs(u.x) * sp.scale.x + Math.abs(u.y) * sp.scale.y) / 2 + 0.05)))
-        const L = start.distanceTo(an)
-        if (L > 0.05) arrows.push(new THREE.ArrowHelper(an.clone().sub(start).normalize(), start, L, sp.userData.color, Math.min(L * 0.5, k * 0.9), k * 0.4))
-      }
-      const h = V(sp.scale.x / 2, sp.scale.y / 2, 0); use.expandByPoint(sp.position.clone().add(h)); use.expandByPoint(sp.position.clone().sub(h))
-    })
-    arrows.forEach(a => { a.traverse(o => { o.userData.ground = true }); this.g.add(a) })
+    const use = new THREE.Box3()
+    this.g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.ground) use.expandByObject(o) })
+    this.labs.forEach(l => use.expandByPoint(l.p))
     this.use.copy(use); this.isoDir = dir.clone()
     this.frame()
   }
@@ -260,7 +259,7 @@ export class ClauseScene {
       this.dim(V(w * 0.18 + w * 0.14 + 1.2, top, -d * 0.1), V(w * 0.18 + w * 0.14 + 1.2, top + s.roof, -d * 0.1), `מבנה גג ${s.roof} מ'`, AMB, V(0, 0, 0), V(5 * this.u, 0.8 * this.u, 0))
       this.tag('לא נכלל בגובה ובקומות', V(w * 0.18, top + s.roof + 1.8 * this.u, -d * 0.1), '#8a6a00')
     }
-    if (s.person) { this.person(-w / 2 + 3, d / 2 + 3.5); this.tag('אדם 1.75 מ\' (הנחה)', V(-w / 2 + 3, 3.6, d / 2 + 3.5), '#33332f', 1.5) }
+    if (s.person) { this.person(-w / 2 + 3, d / 2 + 3.5); this.tag('אדם 1.75 מ\' (הנחה)', V(-w / 2 + 3, 3.6, d / 2 + 3.5), '#33332f') }
   }
 
   private setback(s: Extract<Spec, { kind: 'setback' }>) {
@@ -280,7 +279,7 @@ export class ClauseScene {
     this.dim(V(0, yd, -D / 2), V(0, yd, -D / 2 + s.back), `אחורי ${s.back} מ'`, GRN, V(0.8, 0, 0), V(0, 1.8, 0))
     this.dim(V(-W / 2, yd, 0), V(-W / 2 + s.side, yd, 0), `צידי ${s.side} מ'`, AMB, V(0, 0, 0.8), V(-5, 1.8, 0))
     this.dim(V(W / 2, yd, 0), V(W / 2 - s.side, yd, 0), `צידי ${s.side} מ'`, AMB, V(0, 0, 0.8), V(5, 1.8, 0))
-    this.tag(s.name + ' · תרשים עקרוני', V(0, 12, -D / 2 - 3), '#1d1d1b', 1.7)
+    this.tag(s.name + ' · תרשים עקרוני', V(0, 12, -D / 2 - 3), '#1d1d1b')
   }
 
   private gap(s: Extract<Spec, { kind: 'gap' }>) {
@@ -323,7 +322,7 @@ export class ClauseScene {
     this.solid(wl, 0.25, st, x3, lo + 0.12, -st / 2 - t / 2, 0xcfc9b3, 0.95)
     this.solid(wl, up, t, x3, lo + up / 2, -st - t, 0xb8b09c, 0.95, RED)
     this.tag('מעל 7 מ\': דירוג אופקי', V(x3, lo + up + 2.6 * this.u, -st / 2), '#b3261e')
-    this.person(x1 + 3, 2.2); this.tag('אדם 1.75 מ\' (הנחה)', V(x1 + 3, 3.4 * this.u + 1.8, 2.2), '#33332f', 1.5)
+    this.person(x1 + 3, 2.2); this.tag('אדם 1.75 מ\' (הנחה)', V(x1 + 3, 3.4 * this.u + 1.8, 2.2), '#33332f')
   }
 
   private basement(s: Extract<Spec, { kind: 'basement' }>) {
@@ -353,8 +352,8 @@ export class ClauseScene {
     for (let i = 0; i < n; i++) this.solid(slat, 0.1, Wd + 0.4, -L / 2 + i * (slat + gap) + slat / 2, h + 0.05, 0, 0x8a6a3a)
     this.solid(L + 0.2, 0.12, 0.14, 0, h - 0.06, Wd / 2, 0x5c5c55); this.solid(L + 0.2, 0.12, 0.14, 0, h - 0.06, -Wd / 2, 0x5c5c55)
     this.dim(V(-L / 2 - 1, 0, Wd / 2 + 0.5), V(-L / 2 - 1, h, Wd / 2 + 0.5), `גובה עד ${h} מ'`, ACC)
-    this.tag(`לפחות ${Math.round(s.open * 100)}% פתוח`, V(0, h + 1.6, 0), '#2e6b3a', 1.9)
-    this.tag('ללא קירות או סגירה בהיקף', V(0, 0.6, Wd / 2 + 1.6), '#b3261e', 1.5)
+    this.tag(`לפחות ${Math.round(s.open * 100)}% פתוח`, V(0, h + 1.6, 0), '#2e6b3a')
+    this.tag('ללא קירות או סגירה בהיקף', V(0, 0.6, Wd / 2 + 1.6), '#b3261e')
     this.person(L / 2 + 1.5, 0)
   }
 
@@ -372,7 +371,7 @@ export class ClauseScene {
     s.rings.forEach((r, i) => {
       const a = (i % 2 ? 0.15 : 0.85) * Math.PI
       const p = V(Math.cos(a) * r.r, 0.4, Math.sin(a) * r.r)
-      this.tag(r.label, p, '#' + r.color.toString(16).padStart(6, '0'), 1.5)
+      this.tag(r.label, p, '#' + r.color.toString(16).padStart(6, '0'))
     })
     this.person(2, 2)
   }
@@ -384,14 +383,14 @@ export class ClauseScene {
     const ring = this.add(new THREE.Mesh(new THREE.RingGeometry(s.r - 0.12, s.r, 80), new THREE.MeshBasicMaterial({ color: ACC, side: THREE.DoubleSide }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04
     const fill = this.add(new THREE.Mesh(new THREE.CircleGeometry(s.r, 80), new THREE.MeshBasicMaterial({ color: ACC, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }))); fill.rotation.x = -Math.PI / 2; fill.position.y = 0.03
     this.dim(V(0, 0.2, 0), V(s.r, 0.2, 0), `${s.r} מ' מהגזע`, ACC, V(0, 0, 0.4), V(0, 1.2, 0))
-    this.tag('בנייה ופיתוח בהנחיית מומחה', V(0, 9.6, 0), '#7a1f2b', 1.5)
-    this.tag('גידור קשיח ושילוט', V(-s.r - 1.5, 0.8, 0), '#33332f', 1.2)
+    this.tag('בנייה ופיתוח בהנחיית מומחה', V(0, 9.6, 0), '#7a1f2b')
+    this.tag('גידור קשיח ושילוט', V(-s.r - 1.5, 0.8, 0), '#33332f')
     this.person(s.r + 1.8, 1.5)
   }
 
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.ctl.dispose()
     this.g.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach(x => { (x as THREE.SpriteMaterial).map?.dispose(); x.dispose() }) })
-    this.r.dispose(); this.r.domElement.remove()
+    this.layer.remove(); this.r.dispose(); this.r.domElement.remove()
   }
 }
