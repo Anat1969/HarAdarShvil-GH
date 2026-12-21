@@ -1,6 +1,6 @@
 import { lazy, Suspense, createElement, useEffect } from 'react'
 import { useRoute } from './lib/route'
-import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoReply } from './icons'
+import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoReply, IcoLaw } from './icons'
 import Cover from './pages/Cover'
 import Open from './pages/Open'
 import Shade from './pages/Shade'
@@ -11,6 +11,7 @@ import Facilities from './pages/Facilities'
 import Objection from './pages/Objection'
 import Sources from './pages/Sources'
 import Reply from './pages/Reply'
+import Horaot from './pages/Horaot'
 
 const Model = lazy(() => import('./pages/Model'))
 declare const __SHA__: string
@@ -23,6 +24,7 @@ const NAV = [
   { href: '/wind', label: 'רוח', icon: <IcoWind /> },
   { href: '/traffic', label: 'תנועה', icon: <IcoCar /> },
   { href: '/facilities', label: 'מתקנים', icon: <IcoCut /> },
+  { href: '/horaot', label: 'הוראות התב"ע', icon: <IcoLaw /> },
   { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
   { href: '/reply', label: 'מענה', icon: <IcoReply /> },
   { href: '/sources', label: 'מקורות', icon: <IcoSource /> },
@@ -50,6 +52,7 @@ export default function App() {
       {path === '/wind' && <Wind />}
       {path === '/traffic' && <Traffic />}
       {path === '/facilities' && <Facilities />}
+      {path === '/horaot' && <Horaot />}
       {path === '/objection' && <Objection />}
       {path === '/reply' && <Reply />}
       {path === '/sources' && <Sources />}

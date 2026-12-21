@@ -20,3 +20,4 @@ export const IcoMic = () => <I><rect x="9" y="3" width="6" height="11" rx="3" />
 export const IcoCut = () => <I><path d="M3 18h18" /><path d="M5 18V9l4-3 4 3v9" /><path d="M15 18V4h5v14" /><path d="M13 12h2" /></I>
 export const IcoReply = () => <I><path d="M3 4h12v8H9l-3 3v-3H3z" /><path d="M18 9h3v8h-2v3l-3-3h-5v-2" /></I>
 export const IcoEdit = () => <I><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></I>
+export const IcoLaw = () => <I><path d="M12 3v18M6 21h12" /><path d="M5 7h14" /><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" /></I>
