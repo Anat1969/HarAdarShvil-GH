@@ -26,3 +26,5 @@ export const IcoFront = () => <I><path d="M4 20V8h16v12" /><path d="M2 20h20M9 2
 export const IcoSection = () => <I><path d="M4 20V6h16v14" /><path d="M2 20h20M12 3v18" strokeDasharray="2 2" /><path d="M7 10h3M14 10h3M7 14h3M14 14h3" /></I>
 export const IcoLabel = () => <I><path d="M4 12V4h8l8 8-8 8z" /><circle cx="8" cy="8" r="1" /></I>
 export const IcoLayers = () => <I><path d="M12 3 3 8l9 5 9-5z" /><path d="M3 12l9 5 9-5M3 16l9 5 9-5" /></I>
+
+export const IcoExt = () => <I><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></I>

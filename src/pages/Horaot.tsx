@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { PLAN, LEVEL_LABEL } from '../lib/facts'
 import { useRoute } from '../lib/route'
 import {
@@ -6,7 +6,7 @@ import {
   type Entry, type Keyword, type Matcher,
 } from '../lib/horaot'
 import { MODELS, MODEL_BY_ID } from '../lib/horaotModels'
-import { IcoCopy, IcoDown, IcoPrint, IcoModel, IcoPlan, IcoFront, IcoSection } from '../icons'
+import { IcoExt, IcoCopy, IcoDown, IcoPrint, IcoModel, IcoPlan, IcoFront, IcoSection } from '../icons'
 import type { ClauseView } from '../three/clause'
 
 const ClauseModel = lazy(() => import('../ui/ClauseModel'))
@@ -49,10 +49,10 @@ export default function Horaot() {
   const [mview, setMview] = useState<ClauseView>('iso')
   const [min, setMin] = useState<1 | 2 | 3 | null>(null)
   const [chap, setChap] = useState<string | null>(null)
-  const [sort, setSort] = useState<'imp' | 'doc'>('imp')
+  const [sort, setSort] = useState<'imp' | 'doc'>('doc')
   const [model, setModel] = useState<string>('h1106')
   const [showModel, setShowModel] = useState(false)
-  const [limit, setLimit] = useState(40)
+  const [limit, setLimit] = useState(1e9)
   const [msg, setMsg] = useState('')
   const [wide, setWide] = useState(() => matchMedia('(min-width: 901px)').matches)
   useEffect(() => { const m = matchMedia('(min-width: 901px)'); const f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
@@ -60,11 +60,13 @@ export default function Horaot() {
   const matcher: Matcher | null = useMemo(() => kw ? matcherOfKeyword(kw) : query.trim() ? matcherOfQuery(query) : null, [kw, query])
   const hits = useMemo(() => matcher ? hitRes(matcher) : [], [matcher])
   useEffect(() => { const t = setTimeout(() => { const q = kw ? kw.label : query.trim(); history.replaceState(null, '', '#/horaot' + (q ? '?q=' + encodeURIComponent(q) : '')) }, 400); return () => clearTimeout(t) }, [kw, query])
-  useEffect(() => { setLimit(40) }, [matcher, min, chap, sort])
+  useEffect(() => { setLimit(sort === 'doc' ? 1e9 : 40) }, [matcher, min, chap, sort])
 
   const counts = useMemo(() => Object.fromEntries(KEYWORDS.map(k => { const m = matcherOfKeyword(k); return [k.label, ENTRIES.filter(e => matches(e, m)).length] })), [])
   const chapCounts = useMemo(() => Object.fromEntries(CHAPTERS.map(c => [c, ENTRIES.filter(e => e.chapter === c).length])), [])
-  const floor = min ?? (matcher ? 1 : 3)
+  const floor = min ?? 1
+  /** the whole document, in its own order: nothing filtered, nothing sorted */
+  const whole = !matcher && floor === 1 && !chap && sort === 'doc'
   const found = useMemo(() => {
     const list = ENTRIES.filter(e => (!matcher || matches(e, matcher)) && e.imp >= floor && (!chap || e.chapter === chap))
     return sort === 'imp' ? [...list].sort((a, b) => b.imp - a.imp) : list
@@ -74,7 +76,7 @@ export default function Horaot() {
   const label = kw ? kw.label : query.trim()
   const nDecisive = ENTRIES.filter(e => e.imp === 3).length
 
-  const pick = (k: Keyword) => { setKw(k); setQuery(''); setMin(null); if (k.model) { setModel(k.model) } }
+  const pick = (k: Keyword) => { setKw(k); setQuery(''); setMin(null); setSort('imp'); if (k.model) { setModel(k.model) } }
   const type = (v: string) => { setKw(null); setQuery(v); setMin(null) }
   const show = (id: string) => { setModel(id); setShowModel(true); if (!wide) document.getElementById('hx-side')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2600) }
@@ -94,7 +96,9 @@ export default function Horaot() {
     a.download = `הוראות התב"ע ${PLAN.number}${label ? ' - ' + label : ''}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
 
-  const headline = !matcher
+  const headline = whole
+    ? <>הוראות התב"ע במלואן, <mark>כסדרן במסמך</mark>: {ENTRIES.length} סעיפים ב-20 עמודים</>
+    : !matcher
     ? <>מתוך {ENTRIES.length} סעיפים בהוראות, <mark>{nDecisive} מכריעים</mark> להתנגדות</>
     : found.length
       ? <>"{label}" מופיע ב-<mark>{found.length} סעיפים</mark>, ב-{pages} עמודים מתוך 20</>
@@ -108,18 +112,21 @@ export default function Horaot() {
           <div className="kicker">הוראות התב"ע · תכנית {PLAN.number} · עדכון {PLAN.updated} · 20 עמודים, מהנוסח שהופקד</div>
           <h1>{headline}</h1>
         </div>
-        <p className="lead">חפשו מילה, ו<b>כל מקום שבו היא כתובה בהוראות</b> יוצג כציטוט מדויק, עם הפרק, הסעיף והעמוד. מידות מודגשות, הציטוט החשוב ביותר בראש, ולכל הוראה שקובעת מידה במרחב יש <b>המחשה תלת ממדית</b>. כל ציטוט אפשר להעתיק עם המקור שלו, ישר לכתב ההתנגדות.</p>
+        <p className="lead">כברירת מחדל מוצג <b>המסמך כולו, בסדר שבו נכתב</b>: עמוד אחר עמוד ופרק אחר פרק. חפשו מילה, ו<b>כל מקום שבו היא כתובה בהוראות</b> יוצג כציטוט מדויק, עם הפרק, הסעיף והעמוד. מידות מודגשות, ולכל הוראה שקובעת מידה במרחב יש <b>המחשה תלת ממדית</b>. כל ציטוט אפשר להעתיק עם המקור שלו, ישר לכתב ההתנגדות.</p>
         <div className="hx-bar">
           <label className="hx-search">
             <span className="sr">חיפוש חופשי בהוראות</span>
             <input type="search" value={kw ? kw.label : query} onChange={e => type(e.target.value)} placeholder='חיפוש חופשי: גובה, יח"ד, 893, "קווי בניין | מרווח"' enterKeyHint="search" autoComplete="off" />
           </label>
           <div className="chips" role="group" aria-label="חשיבות">
-            {([3, 2, 1] as const).map(n => <button key={n} className="chip" aria-pressed={floor === n} onClick={() => setMin(n)}>{n === 3 ? 'רק מכריעים' : n === 2 ? 'מהותיים ומעלה' : 'הכול'}</button>)}
+            {([1, 2, 3] as const).map(n => <button key={n} className="chip" aria-pressed={floor === n} onClick={() => setMin(n)}>{n === 3 ? 'רק מכריעים' : n === 2 ? 'מהותיים ומעלה' : 'הכול'}</button>)}
           </div>
           <div className="chips" role="group" aria-label="מיון">
-            <button className="chip" aria-pressed={sort === 'imp'} onClick={() => setSort('imp')}>לפי חשיבות</button>
             <button className="chip" aria-pressed={sort === 'doc'} onClick={() => setSort('doc')}>לפי סדר המסמך</button>
+            <button className="chip" aria-pressed={sort === 'imp'} onClick={() => setSort('imp')}>לפי חשיבות</button>
+          </div>
+          <div className="chips">
+            <a className="press" href="/docs/plan/horaot.pdf" target="_blank" rel="noreferrer"><IcoExt />המסמך המקורי, PDF</a>
           </div>
         </div>
       </div>
@@ -128,12 +135,14 @@ export default function Horaot() {
         <aside className="hx-legend noprint" aria-label="מקרא">
           <details open={wide} key={String(wide)}>
             <summary><h3>מקרא: מילות מפתח</h3></summary>
+            <button className="chip hx-all" aria-pressed={whole} onClick={() => { setKw(null); setQuery(''); setMin(null); setChap(null); setSort('doc') }}>הכול: המסמך כסדרו <span className="num hx-n">{ENTRIES.length}</span></button>
+            <p className="small hx-nkey"><span className="num hx-n">12</span> המספר שליד כל מילה: <b>בכמה סעיפים</b> בהוראות היא מופיעה. ליד פרק: כמה סעיפים יש בו.</p>
             {GROUPS.map(g => (
               <div key={g} className="hx-group">
                 <div className="hx-gname">{g}</div>
                 <div className="chips wrap">
                   {KEYWORDS.filter(k => k.group === g).map(k => (
-                    <button key={k.label} className="chip" aria-pressed={kw?.label === k.label} onClick={() => kw?.label === k.label ? (setKw(null), setMin(null)) : pick(k)} disabled={!counts[k.label]}>
+                    <button key={k.label} className="chip" title={`"${k.label}" מופיע ב-${counts[k.label]} סעיפים`} aria-pressed={kw?.label === k.label} onClick={() => kw?.label === k.label ? (setKw(null), setMin(null)) : pick(k)} disabled={!counts[k.label]}>
                       {k.label} <span className="num hx-n">{counts[k.label]}</span>
                     </button>
                   ))}
@@ -168,11 +177,14 @@ export default function Horaot() {
             <button className="press" onClick={() => { setLimit(1e9); setTimeout(() => window.print(), 250) }} disabled={!found.length}><IcoPrint />הדפסה</button>
           </div>
 
-          {found.slice(0, limit).map(e => {
+          {found.slice(0, limit).map((e, i) => {
             const ins = insightOf(e), mid = modelOf(e)
             const [a, b] = ins ? firstSentence(ins.text) : ['', '']
-            return (
-              <article className={'hx-e imp' + e.imp} id={'e-' + e.id} key={e.id}>
+            const prev = i ? found[i - 1] : null, doc = sort === 'doc'
+            return (<Fragment key={e.id}>
+              {doc && (!prev || prev.page !== e.page) && <div className="hx-page" id={'pg-' + e.page}>עמוד <span className="num">{e.page}</span> מתוך 20</div>}
+              {doc && e.chapter && (!prev || prev.chapter !== e.chapter) && <h2 className="hx-chaphead">פרק {e.chapter}</h2>}
+              <article className={'hx-e imp' + e.imp} id={'e-' + e.id}>
                 <header className="hx-crumb">
                   <span className={'hx-imp i' + e.imp}>{IMP[e.imp]}</span>
                   <span className="hx-where">{e.chapter && <>פרק {e.chapter}</>}{e.path.map((p, i) => <span key={i}> · <Marked text={p} hits={hits} /></span>)} · עמוד <span className="num">{e.page}</span></span>
@@ -186,7 +198,7 @@ export default function Horaot() {
                   <button className="press" onClick={() => copyOne(e)}><IcoCopy />העתקת ציטוט</button>
                 </div>
               </article>
-            )
+            </Fragment>)
           })}
           {found.length > limit && <button className="press noprint" onClick={() => setLimit(l => l + 60)}>עוד {Math.min(60, found.length - limit)} מתוך {found.length - limit} סעיפים</button>}
           {!found.length && <div className="note red"><p>אין סעיף שמכיל את "{label}" ברמת החשיבות שנבחרה. אפשר לבחור "הכול", או לנסות שורש אחר של המילה: "קומ" במקום "קומות".</p></div>}

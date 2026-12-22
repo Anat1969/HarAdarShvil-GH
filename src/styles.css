@@ -358,3 +358,10 @@ table.t tr.flash td { animation: rowflash 1.6s ease-out; }
 .how { margin: 0; padding-inline-start: 22px; display: grid; gap: 7px; font-size: 15px; } .how .tag { margin-inline-start: 4px; }
 .dial-peak { fill: none; stroke: var(--bad); stroke-width: 5; opacity: .55; } .dial-time { font-family: var(--num); font-size: 13px; font-weight: 600; fill: var(--ink); } .dayclock { flex: none; }
 .clockrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.hx-page { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; font-size: 12.5px; color: var(--ink2); }
+.hx-page::before, .hx-page::after { content: ''; flex: 1; height: 1px; background: var(--line, #d9d6cc); }
+.hx-chaphead { margin: 6px 0 2px; font-size: 22px; }
+.hx-all { width: 100%; justify-content: space-between; margin-bottom: 6px; }
+.hx-nkey { margin: 0 0 8px; }
+.doclinks { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.hx-all .hx-n { margin-inline-start: 8px; }

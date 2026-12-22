@@ -1,7 +1,7 @@
 import { DOCS, PLAN } from '../lib/facts'
 import { site, LAT, LON } from '../lib/site'
 import { downloadKml } from '../lib/kml'
-import { IcoDown } from '../icons'
+import { IcoDown, IcoExt } from '../icons'
 
 const METHODS: [string, string, string, string][] = [
   ['גבול התוכנית, ייעודים ומגרשים', 'התשריט המופקד, מעוגן לרשת ישראל לפי תשריט הניקוז 1:500', 'סטייה של עד 1.5 מטר. שטחי הייעודים במודל תואמים לטבלת השטחים בהוראות.', 'fact'],
@@ -31,9 +31,10 @@ export default function Sources() {
       <div className="golden">
         <div className="card stack">
           <h2>מסמכי התוכנית</h2>
-          <div className="scroll"><table className="t"><thead><tr><th>מסמך</th><th>תוכן</th><th>מעמד</th><th>קובץ במאגר</th></tr></thead><tbody>
-            {DOCS.map(x => <tr key={x.name} style={{ cursor: 'default' }}><td><b>{x.name}</b></td><td>{x.what}</td><td>{x.status}</td><td className={x.file.startsWith('לא') ? 'bad' : ''}>{x.file}</td></tr>)}
+          <div className="scroll"><table className="t"><thead><tr><th>מסמך</th><th>תוכן</th><th>מעמד</th><th>המסמך המקורי</th></tr></thead><tbody>
+            {DOCS.map(x => <tr key={x.name} style={{ cursor: 'default' }}><td><b>{x.name}</b></td><td>{x.what}</td><td>{x.status}</td><td className={x.links ? '' : 'bad'}>{x.links ? <span className="doclinks">{x.links.map(([l, f]) => <a key={f} className="press" href={'/docs/plan/' + f} target="_blank" rel="noreferrer" title={'פתיחת המקור: ' + x.file}><IcoExt />{l}</a>)}</span> : x.file}</td></tr>)}
           </tbody></table></div>
+          <p className="small">לחיצה על שם פותחת את <b>הקובץ המקורי כפי שהופקד</b>, בלשונית חדשה. הקבצים לא שונו. המסמך הסביבתי כבד: כ-17 מגה לכל חלק.</p>
           <div className="note red"><b>שני מסמכים חסרים:</b> נספח הבינוי ונספח התנועה והחניה לא היו בין הקבצים. הבינוי שוחזר מהעתק שלו בתוך המסמך הסביבתי. כדאי לדרוש אותם בכתב, והנוסח מוכן בדף ההתנגדות.</div>
           <p className="small">התוכנית: {PLAN.name}. מגיש: {PLAN.developer}. עורך: {PLAN.architect}. החלטה להפקיד: {PLAN.depositDecision}. ההוראות עודכנו ב-{PLAN.updated}.</p>
         </div>
