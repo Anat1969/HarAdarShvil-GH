@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ARGS, type Ctx } from '../lib/args'
+import { ENTRIES, cite } from '../lib/horaot'
 import { PLAN, LEVEL_LABEL } from '../lib/facts'
 import { analyse } from '../lib/shadow'
 import { site, ground, apartments, sideOf, adjacent } from '../lib/site'
@@ -29,6 +30,9 @@ const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', mon
 const DOCS = [['objection', 'כתב התנגדות'], ['affidavit', 'תצהיר'], ['extend', 'בקשת מסמכים והארכה'], ['sign', 'דף חתימות'], ['neighbours', 'הודעה לשכנים'], ['post', 'פוסט לשיתוף']] as const
 type DocId = (typeof DOCS)[number][0]
 
+/** the clauses on height, floors, units and building lines, quoted word for word. Checked against the printed instructions on 21.12.2026. */
+const QUOTES = ['p9-1', 'p9-2', 'p9-3', 'p11-8', 'p11-9', 'p11-5'].map(id => ENTRIES.find(e => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e)
+
 function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
   const chosen = ARGS.filter(a => d.on[a.id] && a.body(c).length > 0)
   const who = blank(d.name, 'שם מלא'), addr = blank(d.address, 'כתובת הבית בהר אדר')
@@ -48,6 +52,10 @@ function build(doc: DocId, d: Draft, c: Ctx, homeLine: string): string {
     h += `<h2>התכנית בקצרה</h2>`
     h += p(emph(`התכנית משנה ייעוד של ${PLAN.areaDunam} דונם מקרקע חקלאית למגורים, ומציעה ${PLAN.units} יחידות דיור: ${PLAN.unitsA} יחידות בבתים דו משפחתיים במגרשים 1100 עד 1104, ו-${PLAN.unitsC} יחידות בבנייה רוויה במגרשים 1105 ו-1106, בגובה של עד 19 ו-25 מטר ובמספר קומות של עד 5 ו-7.`))
     h += p(`ההתנגדות נשענת על מסמכי התכנית שהופקדו בלבד. לכל טענה מצוין המסמך שעליו היא נשענת. חישובים שנערכו על בסיס המסמכים מסומנים כחישוב.`)
+    h += `<h2>לשון ההוראות שעליה נשענת ההתנגדות</h2>`
+    h += p(`<span style="${HL}">הגובה, מספר הקומות, מספר יחידות הדיור וקווי הבניין נקבעו בהוראות התכנית עצמן, ולהלן לשונן.</span> הציטוטים הושוו אחד לאחד לנוסח המודפס של ההוראות.`)
+    h += p(`לפי טבלה 2 בהוראות (עמוד 11): במגרש 1105 הותרו <b>32 יחידות דיור</b> בגובה של עד <b>19 מטר</b>, בקווי בניין של <b>3 מטר</b> מכל צד. במגרש 1106 הותרו <b>48 יחידות דיור</b> בגובה של עד <b>25 מטר</b>, בקו בניין קדמי של 6 מטר ובקווי בניין אחורי וצידי של <b>3 מטר</b>.`)
+    QUOTES.forEach(e => (h += `<p class="cite" style="margin-inline-start:18px">"${esc(e.text)}"<br><span style="font-size:.88em;color:#666">${esc(cite(e))}. רמת הידע: עובדה מהתכנית.</span></p>`))
     h += `<h2>נימוקי ההתנגדות</h2>`
     chosen.forEach((a, i) => {
       h += `<p class="atitle" style="font-size:1.1em;margin-top:16px"><span style="${HL}">${String.fromCharCode(0x5d0 + i)}. ${esc(a.title)}</span></p>`
