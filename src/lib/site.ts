@@ -109,3 +109,8 @@ export const adjacent: Adjacent[] = site.neighbours.filter(n => !n.public && n.d
   best!.dApt = dApt
   return best!
 }).sort((x, y) => x.d - y.d)
+
+/** One number per existing house, the same on every page: its rank by distance from the plan boundary (1 is the closest).
+ *  Public buildings are not numbered. Ties are broken by the map id, so the number never changes between visits. */
+const HOUSE_NO = new Map(site.neighbours.filter(n => !n.public).slice().sort((a, b) => a.dist - b.dist || (a.id < b.id ? -1 : 1)).map((n, i) => [n.id, i + 1]))
+export const houseNo = (id: string): number => HOUSE_NO.get(id) ?? 0

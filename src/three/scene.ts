@@ -548,7 +548,8 @@ export class SiteScene {
     }
     if (this.gCars.visible) {
       // the same simulation as the traffic page: the plan road, the connector, the existing roundabout and its streets
-      this.sim.step(Math.min(dt, 0.05), { perHour: s.carsPerHour, pOut: 0.75, bgPerHour: 100 })
+      // a uniform time-lapse, eight times real time: arrivals and movement are sped up together, so the gaps between cars stay true
+      for (let left = Math.min(dt, 0.05) * 8; left > 1e-6; left -= 0.1) this.sim.step(Math.min(0.1, left), { perHour: s.carsPerHour, pOut: 0.75, bgPerHour: 100, compress: 1 })
       const COL: Record<string, number> = { 'plan-out': 0xf3c623, 'plan-in': 0xf2f2f0, bg: 0x6f7780 }
       this.cars.forEach((c, i) => {
         const o = this.sim.cars[i]

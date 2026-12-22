@@ -49,3 +49,29 @@ export function WindRose({ from, onPick }: { from: number; onPick: (deg: number)
     </svg>
   )
 }
+
+/** A small 24-hour clock for a time-lapse: midnight at the top, the busy hours marked on the rim. Click or drag to jump to an hour. */
+export function DayClock({ hour, marks = [], onPick, size = 84 }: { hour: number; marks?: [number, number][]; onPick?: (h: number) => void; size?: number }) {
+  const C = 52, R = 42
+  const ang = (h: number) => (h / 24) * 2 * Math.PI
+  const pt = (h: number, r = R) => [C + r * Math.sin(ang(h)), C - r * Math.cos(ang(h))]
+  const pick = (e: PointerEvent<SVGSVGElement>) => {
+    if (!onPick) return
+    const b = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - (b.left + b.width / 2), y = e.clientY - (b.top + b.height / 2)
+    onPick(Math.round(((((Math.atan2(x, -y) / (2 * Math.PI)) * 24) % 24 + 24) % 24) * 4) / 4)
+  }
+  const [hx, hy] = pt(hour, 30)
+  const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60)
+  return (
+    <svg className="dial dayclock" style={{ width: size, height: size }} viewBox="0 0 104 104" role="img" aria-label={`השעה בהמחשה ${hh}:${String(mm).padStart(2, '0')}`}
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); pick(e) }} onPointerMove={e => { if (e.buttons) pick(e) }}>
+      <circle cx={C} cy={C} r={R + 6} className="dial-face" />
+      {marks.map(([a, b]) => { const [x0, y0] = pt(a), [x1, y1] = pt(b); return <path key={a} d={`M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}`} className="dial-peak" /> })}
+      {[0, 3, 6, 9, 12, 15, 18, 21].map(h => { const [a, b] = pt(h, R + 6), [c, d] = pt(h, R - 2); return <line key={h} x1={a} y1={b} x2={c} y2={d} className="dial-tick" /> })}
+      {[0, 6, 12, 18].map(h => { const [a, b] = pt(h, R - 11); return <text key={h} x={a} y={b + 3.5} textAnchor="middle" className="dial-n">{h === 0 ? 24 : h}</text> })}
+      <line x1={C} y1={C} x2={hx} y2={hy} className="dial-hand" /><circle cx={C} cy={C} r="2.5" className="dial-hub" />
+      <text x={C} y={C + 21} textAnchor="middle" className="dial-time">{hh}:{String(mm).padStart(2, '0')}</text>
+    </svg>
+  )
+}

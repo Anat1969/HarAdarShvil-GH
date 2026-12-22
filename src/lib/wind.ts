@@ -151,3 +151,23 @@ export function flowStats(before: Flow, after: Flow): { faster: number; calmer: 
   }
   return { faster: faster / tot, calmer: calmer / tot, maxRatio, at }
 }
+
+/** Wind around one house: the open cells within 8 m of its outline. Speeds are relative to the free wind (1 = undisturbed).
+ *  before / after are the averages today and with the plan, top is the fastest point with the plan,
+ *  fast / calm say whether any point there turns red or blue on the map (more than +20% or less than -30% against today). */
+export function houseWind(before: Flow, after: Flow, p: [number, number][]): { before: number; after: number; top: number; fast: boolean; calm: boolean } {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
+  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  const n = after.n, c = after.cell, h = after.half, R = 8
+  let sb = 0, sa = 0, cells = 0, top = 0, fast = false, calm = false
+  for (let j = Math.max(2, Math.floor((y0 - R + h) / c)); j <= Math.min(n - 3, Math.ceil((y1 + R + h) / c)); j++)
+    for (let i = Math.max(2, Math.floor((x0 - R + h) / c)); i <= Math.min(n - 3, Math.ceil((x1 + R + h) / c)); i++) {
+      const k = j * n + i
+      if (after.solid[k] || before.solid[k]) continue
+      const r = after.ratio[k] / Math.max(0.15, before.ratio[k])
+      sb += before.ratio[k]; sa += after.ratio[k]; cells++; top = Math.max(top, after.ratio[k])
+      if (r > 1.2) fast = true
+      if (r < 0.7) calm = true
+    }
+  return cells ? { before: sb / cells, after: sa / cells, top, fast, calm } : { before: 1, after: 1, top: 1, fast: false, calm: false }
+}

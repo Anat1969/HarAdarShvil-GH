@@ -200,3 +200,35 @@ export class TrafficSim {
     this.waiting = this.waitSmooth
   }
 }
+
+/* ---------- the day: how the trips of the plan are spread over the hours ----------
+ * Every number here is an ASSUMPTION, shown and explained on the traffic page. Nothing is taken from the plan, which has no traffic volumes.
+ *   1. trips per day            = households x trips per household
+ *   2. 07:30-08:00, the crowded half hour: a share of all the cars leaves (work and school start together)
+ *   3. 17:00-18:00, the evening peak hour: households x trips per household in a peak hour, most of them coming home
+ *   4. the rest of the day's trips are spread over the other hours by the weights below; 23:00-05:00 is taken as empty */
+export interface DayInput { dayTrips: number; rushCars: number; eveTrips: number; bgPeak: number }
+/** relative weight of each hour for the trips that are not in the two peaks (hour 7 counts for 07:00-07:30 only, hour 17 is the peak) */
+export const HOUR_W: Record<number, number> = { 5: 1, 6: 3, 7: 6, 8: 6, 9: 4, 10: 3, 11: 3, 12: 4, 13: 5, 14: 5, 15: 6, 16: 7, 18: 7, 19: 6, 20: 5, 21: 3, 22: 2 }
+const W_SUM = Object.entries(HOUR_W).reduce((s, [h, w]) => s + w * (+h === 7 ? 0.5 : 1), 0)
+/** plan cars per hour (both directions) and the share that is leaving, at clock time t (hours) */
+export function planAt(t: number, d: DayInput): { perHour: number; pOut: number } {
+  const h = Math.floor(t)
+  if (t >= 7.5 && t < 8) return { perHour: d.rushCars * 2, pOut: 0.95 }
+  if (h === 17) return { perHour: d.eveTrips, pOut: 0.25 }
+  const rest = Math.max(0, d.dayTrips - d.rushCars - d.eveTrips)
+  return { perHour: (rest * (HOUR_W[h] ?? 0)) / W_SUM, pOut: t < 10 ? 0.85 : t < 15 ? 0.5 : 0.3 }
+}
+/** existing traffic on the roundabout: the peak figure in the two peaks, less in between, little at night */
+export function bgAt(t: number, d: DayInput): number {
+  const f = t < 5 || t >= 23 ? 0.05 : t < 6.5 ? 0.3 : t < 9 ? 1 : t < 15.5 ? 0.6 : t < 18.5 ? 1 : t < 21 ? 0.5 : 0.25
+  return d.bgPeak * f
+}
+/** trips in each clock hour, split into leaving and arriving: the bars of the day chart */
+export function dayTable(d: DayInput): { h: number; out: number; inn: number }[] {
+  return Array.from({ length: 18 }, (_, i) => {
+    const h = i + 5; let out = 0, inn = 0
+    for (let q = 0; q < 4; q++) { const p = planAt(h + q / 4 + 0.01, d); out += (p.perHour / 4) * p.pOut; inn += (p.perHour / 4) * (1 - p.pOut) }
+    return { h, out, inn }
+  })
+}
