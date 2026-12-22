@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node tools/copy-docs.mjs",
     "dev": "vite",
+    "prebuild": "node tools/copy-docs.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "test": "node tests/e2e.cjs"
