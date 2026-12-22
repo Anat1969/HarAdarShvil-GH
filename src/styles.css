@@ -342,3 +342,15 @@ mark, .hx-insight mark { background: linear-gradient(transparent 55%, var(--mark
 .cutcard { scroll-margin-top: calc(var(--bar) + 10px); }
 .cutcard.flash { animation: cutflash 1.4s ease-out; }
 @keyframes cutflash { 0% { box-shadow: 0 0 0 3px var(--tone), var(--shadow2); } 100% { box-shadow: var(--shadow); } }
+
+/* shade: the legend is a set of buttons; a chosen band is brought out on the map and in the table */
+.legend.pick { align-items: center; gap: 4px 6px; }
+.lg { all: unset; cursor: pointer; display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 6px; font-size: 12.5px; color: var(--ink2); transition: background .12s, box-shadow .12s; }
+.lg i { width: 14px; height: 14px; border-radius: 3px; transition: transform .12s; } .lg:hover { background: var(--tone-soft); } .lg:hover i { transform: scale(1.2); }
+.lg[aria-pressed='true'] { background: var(--tone-soft); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 40%, transparent); }
+.lg:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
+table.t tr.dim td { opacity: .32; } table.t tr.inband td:first-child { box-shadow: inset -5px 0 0 var(--band); }
+table.t tr.flash td { animation: rowflash 1.6s ease-out; }
+@keyframes rowflash { 0%, 35% { background: var(--mark); } 100% { background: transparent; } }
+.picked { background: var(--tone-soft); padding: 5px 10px; border-radius: 6px; color: var(--ink); }
+.lg .hx-n { margin-inline-start: 5px; } .lg i { margin-inline-end: 5px; }
