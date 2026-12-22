@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react'
 import { site, type Pt } from '../lib/site'
 
 export interface MapApi { ctx: CanvasRenderingContext2D; X: (x: number) => number; Y: (y: number) => number; s: number; size: number }
-interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[] }
+interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[]; onPoint?: (x: number, y: number) => void }
 const ZC: Record<string, string> = { resC: '#f5a046', resA: '#fae83c', open: '#aad746', road: '#eb5a6e' }
 
 /** North-up plan view of the site drawn from the same data as the 3D model */
-export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [] }: Props) {
+export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [], onPoint }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const cv = ref.current!
@@ -43,9 +43,11 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
     }
     raf = requestAnimationFrame(frame)
     const click = (e: MouseEvent) => {
-      if (!onPick) return
+      if (!onPick && !onPoint) return
       const r = cv.getBoundingClientRect()
       const x = ((e.clientX - r.left) / r.width) * size / s - half + cx, y = half - ((e.clientY - r.top) / r.height) * size / s + cy
+      onPoint?.(x, y)
+      if (!onPick) return
       let best: string | null = null, bd = 12
       for (const n of site.neighbours) { const d = Math.hypot(n.c[0] - x, n.c[1] - y); if (d < bd) { bd = d; best = n.id } }
       if (best) onPick(best)
@@ -55,5 +57,5 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
     return () => { cancelAnimationFrame(raf); cv.removeEventListener('click', click) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [half, cx, cy, scenario, animate, home, zones, ...deps])
-  return <canvas ref={ref} className="map" style={{ cursor: onPick ? 'pointer' : undefined }} />
+  return <canvas ref={ref} className="map" style={{ cursor: onPick || onPoint ? 'pointer' : undefined }} />
 }
