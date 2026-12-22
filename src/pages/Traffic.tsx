@@ -1,23 +1,39 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import MapCanvas from '../ui/MapCanvas'
 import { site, type Pt } from '../lib/site'
-import { TrafficSim, T, RING, HEAD, COMPRESS, type Flow } from '../lib/traffic'
+import { TrafficSim, T, RING, HEAD, planAt, bgAt, dayTable, HOUR_W, type DayInput } from '../lib/traffic'
+import { DayClock } from '../ui/Dials'
+import { hm } from '../lib/sun'
+import { IcoPlay, IcoPause } from '../icons'
 import { PLAN } from '../lib/facts'
 import { useLocal } from '../lib/route'
 
 const school = site.neighbours.find(n => n.name?.includes('בית ספר'))
+/** what the clock shows: a window of the day, and where in it the time-lapse starts */
+const WINS = { am: { label: 'הבוקר', from: 6.5, to: 9, start: 7.25 }, pm: { label: 'אחר הצהריים', from: 16, to: 19, start: 16.75 }, day: { label: 'יום שלם', from: 5, to: 23, start: 5 } } as const
+type Win = keyof typeof WINS
+/** how many times faster than real time. The whole model is sped up together, cars and arrivals alike, so the gaps and the queue stay true. */
+const SPEEDS = [8, 30, 60, 120]
 
 export default function Traffic() {
   const [rate, setRate] = useLocal('haradar.tr.rate', 0.6)
   const [daily, setDaily] = useLocal('haradar.tr.daily', 7)
   const [cars, setCars] = useLocal('haradar.tr.cars', 1.8)
-  const [mode, setMode] = useLocal<'rush' | 'peak' | 'normal'>('haradar.tr.mode', 'rush')
+  const [win, setWin] = useLocal<Win>('haradar.tr.win', 'am')
+  const [speed, setSpeed] = useLocal('haradar.tr.speed2', 1)
+  const [run, setRun] = useState(true)
+  const [clock, setClock] = useState<number>(WINS[win].start)
+  const [maxQ, setMaxQ] = useState(0)
   const [sub, setSub] = useLocal('haradar.tr.sub', true)
   const [share, setShare] = useLocal('haradar.tr.share', 0.4)
   const [bg, setBg] = useLocal('haradar.tr.bg2', 100)
   const [queue, setQueue] = useState(0)
   const sim = useRef(new TrafficSim())
-  const flow = useRef<Flow>({ perHour: 0, pOut: 0.75, bgPerHour: 100 })
+  const tm = useRef<number>(WINS[win].start), mq = useRef(0)
+  const live = useRef({ speed: SPEEDS[speed] ?? 30, run, win })
+  live.current = { speed: SPEEDS[speed] ?? 30, run, win }
+  const jump = (t: number, w: Win = win) => { tm.current = t; setClock(t); mq.current = 0; setMaxQ(0); sim.current = new TrafficSim(); if (w !== win) setWin(w) }
+  useEffect(() => { if (tm.current < WINS[win].from || tm.current >= WINS[win].to) jump(WINS[win].start) }, [win]) // eslint-disable-line react-hooks/exhaustive-deps
   const tick = useRef(0)
   const [months, setMonths] = useLocal('haradar.tr.months', 8)
   const surplus = PLAN.excavation - PLAN.fill
@@ -32,10 +48,12 @@ export default function Traffic() {
   const reqRes = PLAN.unitsA * 2 + PLAN.unitsC * 1.5
   const reqGuest = PLAN.units * 0.3
   const gap = Math.round(owned - reqRes)
-  const perHour = mode === 'rush' ? rushTrips : mode === 'peak' ? peakTrips : dayTrips / 16
-  const peak = mode !== 'normal'
-  const k = mode === 'rush' ? 10 : COMPRESS   // the busy morning is shown more compressed, so the pile-up at the entry is visible
-  flow.current = { perHour, pOut: mode === 'rush' ? 0.9 : peak ? 0.75 : 0.5, bgPerHour: bg, compress: k }
+  const rushCars = Math.round(owned * share)
+  const dayIn: DayInput = { dayTrips, rushCars, eveTrips: peakTrips, bgPeak: bg }
+  const day = useRef(dayIn); day.current = dayIn
+  const now = planAt(clock, dayIn), perHour = now.perHour
+  const table = dayTable(dayIn), tMax = Math.max(1, ...table.map(r => r.out + r.inn))
+  const restTrips = Math.max(0, dayTrips - rushCars - peakTrips)
   return (
     <main className="page stack rise">
       <div>
@@ -45,7 +63,7 @@ export default function Traffic() {
       <p className="lead">במסמך הסביבתי אין <b>נפח תנועה אחד</b>: לא נסיעות ליום, לא שעת שיא ולא בדיקת צומת. נספח התנועה מוגדר <b>מנחה</b>, והוא לא היה בין המסמכים שעמדו לרשותי. המספרים כאן הם הערכה שקופה: מזיזים את ההנחות ורואים את התוצאה.</p>
       <div className="golden rev">
         <div className="stack">
-          <MapCanvas scenario="appendix" animate half={115} cx={50} cy={-62} deps={[perHour, mode, bg, k]} draw={({ ctx, X, Y, s }, _t, dt) => {
+          <MapCanvas scenario="appendix" animate half={115} cx={50} cy={-62} deps={[win]} draw={({ ctx, X, Y, s }, _t, dt) => {
             const line = (p: Pt[], w: number, col: string, dash: number[] = []) => { ctx.strokeStyle = col; ctx.lineWidth = w * s; ctx.setLineDash(dash.map(d => d * s)); ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.stroke(); ctx.setLineDash([]) }
             ctx.lineJoin = 'round'; ctx.lineCap = 'round'
             // the plan's road zone, as drawn in the plan, in asphalt colour
@@ -61,7 +79,16 @@ export default function Traffic() {
             ctx.fillStyle = '#aad746'; ctx.beginPath(); ctx.arc(X(HEAD.c[0]), Y(HEAD.c[1]), (HEAD.r - 3.6) * s, 0, 7); ctx.fill()
             line(T.plan, 0.4, 'rgba(255,255,255,.8)', [3, 3])
             // cars
-            sim.current.step(Math.min(dt, 0.05), flow.current)
+            // a true time-lapse: the clock, the arrivals and the cars all run at the same factor, in steps of a tenth of a second
+            const L = live.current, W = WINS[L.win]
+            let left = L.run ? Math.min(dt, 0.05) * L.speed : 0
+            while (left > 1e-6) {
+              const h = Math.min(0.1, left), p = planAt(tm.current, day.current)
+              sim.current.step(h, { perHour: p.perHour, pOut: p.pOut, bgPerHour: bgAt(tm.current, day.current), compress: 1 })
+              tm.current += h / 3600; left -= h
+              if (tm.current >= W.to) { tm.current = W.from; sim.current = new TrafficSim(); mq.current = 0 }
+            }
+            mq.current = Math.max(mq.current, sim.current.waiting)
             for (const c of sim.current.cars) {
               ctx.save(); ctx.translate(X(c.x), Y(c.y)); ctx.rotate(Math.atan2(-c.hy, c.hx))
               ctx.fillStyle = c.kind === 'plan-out' ? '#f3c623' : c.kind === 'plan-in' ? '#ffffff' : '#9aa3ad'
@@ -85,20 +112,60 @@ export default function Traffic() {
             if (hall) label(hall.name!, X(hall.c[0]), Y(hall.c[1]) - 10)
             if (school) label(school.name!, X(school.c[0]), Y(school.c[1]) - 10)
             tick.current += dt
-            if (tick.current > 0.6) { tick.current = 0; setQueue(Math.round(sim.current.waiting * 10) / 10) }
+            if (tick.current > 0.25) { tick.current = 0; setQueue(Math.round(sim.current.waiting * 10) / 10); setClock(tm.current); setMaxQ(Math.round(mq.current * 10) / 10) }
           }} />
-          <div className="row"><div className="chips"><button className="chip" aria-pressed={mode === 'rush'} onClick={() => setMode('rush')}>יציאה מרוכזת בבוקר</button><button className="chip" aria-pressed={mode === 'peak'} onClick={() => setMode('peak')}>שעת שיא רגילה</button><button className="chip" aria-pressed={mode === 'normal'} onClick={() => setMode('normal')}>שעה רגילה</button><button className="chip" aria-pressed={sub} onClick={() => setSub(!sub)}>כולל {PLAN.unitsA} יחידות משנה</button></div><span className="small">שעה נראית כ-{Math.round(3600 / k / 60)} דקות. צהוב: יוצאים מהתוכנית. לבן: נכנסים. אפור: התנועה הקיימת בכיכר. אורות אדומים: מכונית שעומדת.</span></div>
+          <div className="clockrow">
+            <DayClock hour={clock} marks={[[7.5, 8], [17, 18]]} onPick={t => jump(t, t >= WINS[win].from && t < WINS[win].to ? win : 'day')} />
+            <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+              <div className="chips">{(Object.keys(WINS) as Win[]).map(w => <button key={w} className="chip" aria-pressed={win === w} title={`${hm(WINS[w].from)} עד ${hm(WINS[w].to)}`} onClick={() => jump(WINS[w].start, w)}>{WINS[w].label}</button>)}<button className="press" aria-pressed={sub} onClick={() => setSub(!sub)}>כולל {PLAN.unitsA} יחידות משנה</button></div>
+              <div className="chips"><button className="press" aria-pressed={!run} onClick={() => setRun(r => !r)}>{run ? <IcoPause /> : <IcoPlay />}{run ? 'עצירה' : 'המשך'}</button><span className="small">מהירות</span>{SPEEDS.map((x, i) => <button key={x} className="chip" aria-pressed={speed === i} onClick={() => setSpeed(i)} title={`שעה נראית כ-${Math.round(3600 / x / 6) / 10} דקות`}><span className="num">×{x}</span></button>)}</div>
+              <span className="small">השעה <b className="num">{hm(clock)}</b>: <b className="num">{Math.round(perHour)}</b> מכוניות בשעה מהתוכנית, <b className="num">{Math.round(now.pOut * 100)}%</b> מהן יוצאות. שעה נראית כ-<span className="num">{Math.round(3600 / (SPEEDS[speed] ?? 30) / 6) / 10}</span> דקות. צהוב: יוצאים. לבן: נכנסים. אפור: התנועה הקיימת. אדום: מכונית עומדת. הקשתות האדומות בשעון: שעות השיא.</span>
+            </div>
+          </div>
+          <div className="card stack">
+            <div className="row"><h3 className="grow">הנסיעות של התוכנית לפי שעה</h3><span className="tag assumed">הנחה</span></div>
+            <svg viewBox="0 0 380 132" style={{ width: '100%' }} role="img" aria-label="נסיעות לפי שעה, יוצאות ונכנסות">
+              {table.map((r, i) => { const k = 92 / tMax, x = 8 + i * 20.5, on = Math.floor(clock) === r.h; return (
+                <g key={r.h} onClick={() => jump(r.h, r.h >= WINS[win].from && r.h < WINS[win].to ? win : 'day')} style={{ cursor: 'pointer' }}>
+                  <rect x={x - 1.5} y="0" width="20" height="132" fill={on ? 'rgba(185,85,59,.12)' : 'transparent'} />
+                  <rect x={x} y={104 - (r.out + r.inn) * k} width="17" height={r.inn * k} fill="#fff" stroke="#55554f" strokeWidth=".7" />
+                  <rect x={x} y={104 - r.out * k} width="17" height={r.out * k} fill="#f3c623" stroke="#55554f" strokeWidth=".7" />
+                  <text x={x + 8.5} y={100 - (r.out + r.inn) * k} fontSize="8.5" textAnchor="middle" fontFamily="Chivo" fill="#33332f">{Math.round(r.out + r.inn)}</text>
+                  <text x={x + 8.5} y="117" fontSize="9" textAnchor="middle" fontFamily="Chivo" fill={on ? '#b9553b' : '#55554f'} fontWeight={on ? 700 : 400}>{r.h}</text>
+                </g>) })}
+              <line x1={8 + (clock - 5) * 20.5} x2={8 + (clock - 5) * 20.5} y1="4" y2="106" stroke="#b9553b" strokeWidth="1.5" />
+              <text x="190" y="130" fontSize="9" textAnchor="middle" fill="#8a8a82">שעה ביום. לחיצה על עמודה מקפיצה את השעון לשם</text>
+            </svg>
+            <div className="legend"><span><i style={{ background: '#f3c623' }} />יוצאות מהתוכנית</span><span><i style={{ background: '#fff', boxShadow: 'inset 0 0 0 1px #55554f' }} />נכנסות</span><span>סך הכול <b className="num">{Math.round(table.reduce((a, r) => a + r.out + r.inn, 0))}</b> נסיעות ביממה</span></div>
+          </div>
           <div className="card stack" aria-label="כל המכוניות של הפרויקט">
             <b>כל המכוניות של {hh} יחידות הדיור: {owned}</b>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>{Array.from({ length: owned }, (_, i) => <span key={i} style={{ width: 11, height: 6, background: i < Math.round(owned * share) ? '#f3c623' : '#c9c6ba', boxShadow: '0 0 0 .5px #1c1c1a' }} />)}</div>
             <span className="small"><b>צהוב: {Math.round(owned * share)} מכוניות</b> שיוצאות בחצי השעה הצפופה של הבוקר, מתוך {owned}. כל ריבוע הוא מכונית אחת. <span className="tag assumed">הנחה</span> כולם יוצאים מאותה כניסה אל אותה כיכר.</span>
           </div>
-          <p className="small"><b>איך לקרוא את ההמחשה:</b> הכביש והפנייה שבראשו נלקחו מתשריט התוכנית (<span className="tag fact">עובדה</span>). הכיכר והרחובות הקיימים לקוחים מ-OpenStreetMap. <b>הקטע הקצר</b> שמחבר את קצה הדרך לרחוב הקיים שורטט לפי התשריט, ומסומן בקו צהוב מקווקו (<span className="tag reading">פרשנות</span>). הנסיעות והתנועה הקיימת הן הנחות, והמהירות מואצת: ההמחשה מראה <b>איפה מכוניות נפגשות</b>, לא כמה דקות מחכים.</p>
+          <p className="small"><b>איך לקרוא את ההמחשה:</b> הכביש והפנייה שבראשו נלקחו מתשריט התוכנית (<span className="tag fact">עובדה</span>). הכיכר והרחובות הקיימים לקוחים מ-OpenStreetMap. <b>הקטע הקצר</b> שמחבר את קצה הדרך לרחוב הקיים שורטט לפי התשריט, ומסומן בקו צהוב מקווקו (<span className="tag reading">פרשנות</span>). הנסיעות והתנועה הקיימת הן הנחות. <b>ההמחשה מואצת באופן אחיד</b>: השעון, קצב ההגעה ומהירות המכוניות מואצים באותו יחס, ולכן המרווחים בין המכוניות והתור בכיכר הם תוצאת המודל ולא אפקט של ההאצה.</p>
+          <div className="card stack">
+            <h3>איך חושבו הכמויות, ומהן הנחות היסוד</h3>
+            <p><mark>אין במסמכי התוכנית נפח תנועה אחד, ולכן הכמויות כאן מחושבות מהנחות גלויות.</mark> אפשר לשנות כל הנחה במחוונים שלצד, והגרף והמכוניות מתעדכנים.</p>
+            <ol className="how">
+              <li><b>משקי בית:</b> <span className="num">{hh}</span>. {PLAN.units} יחידות הדיור שבתוכנית{sub ? <>, ועוד {PLAN.unitsA} יחידות משנה שההוראות מתירות במגרשים 1100 עד 1104</> : null}. <span className="tag fact">עובדה מהתוכנית</span></li>
+              <li><b>מכוניות:</b> <span className="num">{hh}</span> × <span className="num">{cars.toFixed(1)}</span> לדירה = <b className="num">{owned}</b>. <span className="tag assumed">הנחה</span></li>
+              <li><b>נסיעות ביממה:</b> <span className="num">{hh}</span> × <span className="num">{daily.toFixed(1)}</span> = <b className="num">{dayTrips}</b>, יציאות וכניסות יחד. <span className="tag assumed">הנחה</span></li>
+              <li><b>07:30 עד 08:00, חצי השעה הצפופה:</b> <span className="num">{Math.round(share * 100)}%</span> מהמכוניות יוצאות, כלומר <b className="num">{rushCars}</b> מכוניות בחצי שעה, קצב של <span className="num">{rushCars * 2}</span> בשעה. ההיגיון: עבודה ובתי ספר מתחילים באותה שעה, ויש יציאה אחת. <span className="tag assumed">הנחה</span></li>
+              <li><b>17:00 עד 18:00, שיא הערב:</b> <span className="num">{hh}</span> × <span className="num">{rate.toFixed(2)}</span> = <b className="num">{peakTrips}</b> נסיעות, 75% מהן חוזרות הביתה. <span className="tag assumed">הנחה</span></li>
+              <li><b>שאר היום:</b> <span className="num">{dayTrips}</span> − <span className="num">{rushCars}</span> − <span className="num">{peakTrips}</span> = <b className="num">{restTrips}</b> נסיעות, שמתחלקות בין השעות 05:00 עד 23:00 לפי משקלות: {Object.entries(HOUR_W).map(([h, w]) => `${h}:00 (${w})`).join(', ')}. בין 23:00 ל-05:00 לא הונחה תנועה. <span className="tag assumed">הנחה</span></li>
+              <li><b>כיוון:</b> עד 10:00 יוצאות 85% מהנסיעות (95% בחצי השעה הצפופה), בצהריים חצי וחצי, ומ-15:00 יוצאות 30%. <span className="tag assumed">הנחה</span></li>
+              <li><b>התנועה הקיימת בכיכר:</b> <span className="num">{bg}</span> מכוניות בשעה בשעות השיא, 60% מזה באמצע היום, ופחות בערב ובלילה. לא נערכה ספירה. <span className="tag assumed">הנחה</span></li>
+              <li><b>פיזור:</b> 70% מהנסיעות פונות דרומה אל שדרות הראל, ו-30% לצפון מזרח. <span className="tag assumed">הנחה</span></li>
+              <li><b>ההתנהגות בכביש:</b> מהירות עד 8 מטר לשנייה (כ-30 קמ"ש), האטה ליד הכיכר, שמירת מרחק מהמכונית שלפנים, ומתן זכות קדימה למי שכבר בכיכר. <span className="tag assumed">הנחה</span></li>
+            </ol>
+            <div className="note"><b>מה נבדק, ומה ההמחשה לא יודעת.</b> נבדק שמספר המכוניות שמופיעות בחלון תואם לגרף, ושההאצה אינה מאריכה את התור. ההמחשה אינה בדיקת קיבולת: אין בה הולכי רגל, הסעות תלמידים, חניה בצד הדרך או רכב כבד, וכל אלה <b>מוסיפים</b> עומס ליד בית הספר ואולם הספורט. את המספרים המחייבים צריך לדרוש מהיזם. <span className="tag reading">פרשנות</span></div>
+          </div>
         </div>
         <div className="stack">
           <div className="stats" style={{ gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
-            <div className="stat"><span className="v">{perHour > 0 ? Math.round(perHour) : 0}</span><div className="t">מכוניות בשעה, יוצאות ונכנסות, בתצוגה</div><div className="s">מכונית כל <span className="num">{Math.round(3600 / Math.max(1, perHour))}</span> שניות מ-{hh} יחידות דיור. <span className="tag assumed">הנחה</span></div></div>
-            <div className="stat"><span className={'v ' + (queue >= 2 ? 'bad' : '')}>{queue.toFixed(1)}</span><div className="t">מכוניות עומדות עכשיו ליד הכיכר, בהמחשה</div><div className="s">הכניסה לכיכר נותנת זכות קדימה לתנועה שבתוכה. <span className="tag assumed">הנחה</span></div></div>
+            <div className="stat"><span className="v">{perHour > 0 ? Math.round(perHour) : 0}</span><div className="t">מכוניות בשעה מהתוכנית, בשעה <span className="num">{hm(clock)}</span></div><div className="s">מכונית כל <span className="num">{Math.round(3600 / Math.max(1, perHour))}</span> שניות מ-{hh} יחידות דיור. <span className="tag assumed">הנחה</span></div></div>
+            <div className="stat"><span className={'v ' + (queue >= 2 ? 'bad' : '')}>{queue.toFixed(1)}</span><div className="t">מכוניות עומדות עכשיו ליד הכיכר. השיא מתחילת ההרצה: <span className="num">{maxQ.toFixed(1)}</span></div><div className="s">הכניסה לכיכר נותנת זכות קדימה לתנועה שבתוכה. <span className="tag assumed">הנחה</span></div></div>
             <div className="stat"><span className="v">{dayTrips}</span><div className="t">נסיעות ביממה</div><div className="s">ברחוב שהיום אין בו תנועה עוברת. <span className="tag assumed">הנחה</span></div></div>
             <div className="stat"><span className="v">{reqRes + Math.round(reqGuest)}</span><div className="t">מקומות חניה לפי ההוראות</div><div className="s"><span className="num">{reqRes}</span> לדיירים ועוד <span className="num">{Math.round(reqGuest)}</span> לאורחים לאורך הדרכים. <span className="tag fact">עובדה</span></div></div>
             <div className="stat"><span className={'v ' + (gap > 0 ? 'bad' : '')}>{gap > 0 ? gap : 0}</span><div className="t">מכוניות בלי מקום במגרש</div><div className="s"><span className="num">{owned}</span> מכוניות מול <span className="num">{reqRes}</span> מקומות. <span className="tag computed">חישוב</span></div></div>

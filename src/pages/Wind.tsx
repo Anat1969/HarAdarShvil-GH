@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { loadClimate, solveFlow, sampleFlow, flowStats, prevailing, strongSector, SPEED_BINS, SEASONS, DIR16, FLOW_HALF, type Climate, type Rose, type Flow } from '../lib/wind'
+import { loadClimate, solveFlow, sampleFlow, flowStats, houseWind, FLOW_CELL, prevailing, strongSector, SPEED_BINS, SEASONS, DIR16, FLOW_HALF, type Climate, type Rose, type Flow } from '../lib/wind'
 import type { Scenario } from '../lib/shadow'
 import MapCanvas from '../ui/MapCanvas'
 import { MONTHS } from '../lib/sun'
+import { adjacent, houseNo, sideOf, type Adjacent } from '../lib/site'
+import { useHome } from '../lib/home'
 
 const BIN_COL = ['#d9d5c7', '#b9c9d6', '#7fa3bf', '#3f6f96', '#7a1f2b']
 const BIN_LAB = ['עד 1.5', '1.5 עד 3', '3 עד 5', '5 עד 8', 'מעל 8']
@@ -33,7 +35,21 @@ function RoseChart({ r, pick, onPick }: { r: Rose; pick: number; onPick: (k: num
   )
 }
 
+type HW = { x: Adjacent; before: number; after: number; top: number; fast: boolean; calm: boolean }
+type Key = 'num' | 'd' | 'rise' | 'before' | 'after' | 'diff' | 'top'
+const COLS: [Key, string][] = [['num', 'בית'], ['d', 'מרחק לבניין המוצע'], ['rise', 'גובה הבניין מעל קרקע הבית'], ['before', 'הרוח היום'], ['after', 'הרוח אחרי הבינוי'], ['diff', 'השינוי'], ['top', 'הנקודה החזקה']]
+const VAL: Record<Key, (r: HW) => number> = { num: r => houseNo(r.x.n.id), d: r => r.x.d, rise: r => r.x.rise, before: r => r.before, after: r => r.after, diff: r => r.after - r.before, top: r => r.top }
+/** the two legend colours as classes of houses: a point within 8 m of the house turns red, or blue, on the map */
+const BANDS: [string, string, (r: HW) => boolean][] = [['rgba(179,38,30,.7)', 'הרוח מואצת ביותר מ-20% לעומת היום', r => r.fast], ['rgba(63,111,150,.6)', 'הרוח נחלשת ביותר מ-30%', r => r.calm]]
+const x = (v: number) => '×' + v.toFixed(2)
+const pts = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(0)
+
 export default function Wind() {
+  const [home, setHome] = useHome()
+  const [band, setBand] = useState<number | null>(null)
+  const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'diff', dir: -1 })
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
   const [cl, setCl] = useState<Climate | null>(null)
   const [err, setErr] = useState('')
   const [season, setSeason] = useState(-1)
@@ -50,6 +66,16 @@ export default function Wind() {
   const flow: Flow = scn === 'existing' ? before : after
   const st = useMemo(() => flowStats(before, after), [before, after])
   const parts = useRef<{ x: number; y: number; life: number }[]>([])
+  const hw: HW[] = useMemo(() => adjacent.map(x => ({ x, ...houseWind(before, after, x.n.p) })), [before, after])
+  const inBand = (r: HW) => band == null || BANDS[band][2](r)
+  const rows = useMemo(() => [...hw].sort((a, b) => (band != null ? Number(inBand(b)) - Number(inBand(a)) : 0) || (VAL[sort.k](a) - VAL[sort.k](b)) * sort.dir), [hw, sort, band])
+  const pick = (id: string) => { if (!adjacent.some(x => x.n.id === id)) return; setHome(id); setFocus(f => ({ id, n: (f?.n ?? 0) + 1 })) }
+  useEffect(() => {
+    if (!focus) return
+    const el = box.current?.querySelector<HTMLElement>(`tr[data-id="${focus.id}"]`); if (!el) return
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash')
+  }, [focus])
   const share = rose ? rose.dirs[dir].reduce((a, b) => a + b, 0) / rose.n : null
   return (
     <main className="page stack rise">
@@ -83,7 +109,7 @@ export default function Wind() {
             <div className="chips"><button className="chip" aria-pressed={scn === 'existing'} onClick={() => setScn('existing')}>היום</button><button className="chip" aria-pressed={scn === 'appendix'} onClick={() => setScn('appendix')}>לפי נספח הבינוי</button><button className="chip" aria-pressed={scn === 'envelope'} onClick={() => setScn('envelope')}>לפי המעטפת</button></div>
             <span className="tag assumed">המחשה</span>
           </div>
-          <MapCanvas scenario={scn} animate zones={false} half={FLOW_HALF} deps={[flow]} draw={({ ctx, X, Y, s }, _t, dt) => {
+          <MapCanvas scenario={scn} animate zones={false} half={FLOW_HALF} home={home?.id} onPick={pick} deps={[flow, band, hw]} draw={({ ctx, X, Y, s }, _t, dt) => {
             const f = flow, n = f.n
             ctx.globalAlpha = 0.55
             for (let j = 1; j < n - 1; j += 1) for (let i = 1; i < n - 1; i += 1) {
@@ -108,8 +134,19 @@ export default function Wind() {
               if (p.life < 0 || Math.abs(p.x) > f.half || Math.abs(p.y) > f.half || r < 0.02) { p.x = (Math.random() * 2 - 1) * f.half; p.y = (Math.random() * 2 - 1) * f.half; p.life = 2 + Math.random() * 4 }
             }
             ctx.globalAlpha = 1
+            // the houses of the table carry their number, the same one as on the other pages
+            ctx.textAlign = 'center'; ctx.font = '600 11px Chivo'
+            for (const r of hw) {
+              if (!inBand(r)) continue
+              const cx = X(r.x.n.c[0]), cy = Y(r.x.n.c[1])
+              ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 8.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#33332f'; ctx.lineWidth = 1; ctx.stroke()
+              ctx.fillStyle = '#1d1d1b'; ctx.fillText(String(houseNo(r.x.n.id)), cx, cy + 4)
+            }
           }} />
-          <div className="legend"><span><i style={{ background: 'rgba(179,38,30,.7)' }} />הרוח מואצת ביותר מ-20% לעומת היום</span><span><i style={{ background: 'rgba(63,111,150,.6)' }} />הרוח נחלשת ביותר מ-30%</span></div>
+          <div className="legend pick" role="group" aria-label="מקרא">
+            {BANDS.map(([c, l, f], i) => <button key={l} className="lg" aria-pressed={band === i} onClick={() => setBand(v => (v === i ? null : i))} title="הבלטת הבתים במפה ובטבלה"><i style={{ background: c }} />{l}<span className="num hx-n">{hw.filter(f).length}</span></button>)}
+            {band != null && <button className="press" onClick={() => setBand(null)}>הצגת הכול</button>}
+          </div>
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{(st.faster * 100).toFixed(0)}%</span><div className="t">מהשטח הפתוח: רוח מואצת</div></div>
             <div className="stat"><span className="v">{(st.calmer * 100).toFixed(0)}%</span><div className="t">מהשטח הפתוח: צל רוח</div></div>
@@ -117,6 +154,40 @@ export default function Wind() {
           </div>
           <p className="small">רוח מ<b>{DIR16[dir]}</b>{share != null && <>, <span className="num">{(share * 100).toFixed(0)}%</span> מהשעות</>}. לחיצה על גזרה בשושנה מחליפה כיוון.</p>
           <div className="note"><b>זו המחשה ולא חוות דעת.</b> המודל פותר זרימה דו ממדית סביב טביעות הבניינים ומוסיף צל רוח מאחוריהם. הוא לא מחשב מערבולות, רוח יורדת מחזית גבוהה או השפעת טופוגרפיה. הוא כן מראה <b>איפה צפויים מעברים צרים וצל רוח</b>, ולמה נדרשת בדיקת רוחות מוסמכת לפני אישור.</div>
+        </div>
+      </div>
+      <div className="golden">
+        <div className="card scroll" style={{ padding: 0 }} ref={box}>
+          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. רוח מ{DIR16[dir]}. מספר הבית זהה בכל הדפים. <span className="tag assumed">המחשה</span></p>
+          <table className="t">
+            <thead><tr>{COLS.map(([k, l]) => (
+              <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
+                <button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : k === 'num' || k === 'd' ? 1 : -1 }))} title="מיון לפי העמודה">{l}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '▲▼'}</span></button>
+              </th>))}</tr></thead>
+            <tbody>{rows.map(r => (
+              <tr key={r.x.n.id} data-id={r.x.n.id} className={(home?.id === r.x.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': band != null ? BANDS[band][0] : 'transparent' } as React.CSSProperties} onClick={() => setHome(r.x.n.id)}>
+                <td><span className="hnum num">{houseNo(r.x.n.id)}</span>{sideOf(r.x.n.c)}</td>
+                <td className="num">{r.x.d.toFixed(1)} m</td>
+                <td className="num">{r.x.rise.toFixed(1)} m</td>
+                <td className="num">{x(r.before)}</td>
+                <td className="num">{x(r.after)}</td>
+                <td className={'num' + (r.after - r.before > 0.1 ? ' bad' : '')}><b>{pts(r.after - r.before)}</b></td>
+                <td className="num">{x(r.top)}</td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+        <div className="card stack">
+          <h2>איך חושבה הרוח, ועל מה החישוב נשען</h2>
+          <p><mark>אין מסמך בתוכנית שבדק את הרוח בין הבניינים.</mark> במסמך הסביבתי מופיע רק ממוצע של 6.26 מטר לשנייה בגובה 100 מטר. לכן החישוב כאן נעשה באפליקציה, והוא <b>המחשה</b> שמראה היכן נדרשת בדיקה, ולא תחליף לה.</p>
+          <ol className="how">
+            <li><b>הרשת.</b> שטח של {2 * FLOW_HALF} על {2 * FLOW_HALF} מטר סביב התוכנית מחולק לתאים של {FLOW_CELL} מטר. <span className="tag assumed">הנחה</span></li>
+            <li><b>המכשולים.</b> הבתים הקיימים עד 190 מטר, בגובה משוער של 7.5 מטר, והבינוי המוצע לפי התרחיש שנבחר, בגובה שלו מעל הקרקע. <span className="tag computed">חישוב</span></li>
+            <li><b>האצה, לפי מרחקים.</b> הרוח אינה עוברת דרך בניין אלא סביבו (זרימה פוטנציאלית בשני ממדים). אותה כמות אוויר נדחסת למעבר שבין הבניינים, ולכן <b>ככל שהמרווח צר יותר, הרוח בו מהירה יותר</b>: מעבר שרוחבו חצי מהפתח שלפניו מאיץ את הרוח בערך פי 2. <span className="tag computed">חישוב</span></li>
+            <li><b>החלשה, לפי גבהים.</b> מאחורי בניין נוצר צל רוח. צמוד לבניין נשארת רבע מהמהירות, והיא חוזרת למלואה במרחק של <b>6 גבהים</b> של הבניין. בניין בגובה 25 מטר מחליש עד 150 מטר ממנו, ובית של 7.5 מטר עד 45 מטר. <span className="tag assumed">הנחה: כלל אצבע</span></li>
+            <li><b>ההשוואה.</b> בכל תא מחולקת המהירות אחרי הבינוי במהירות היום. אדום: עלייה של יותר מ-20%. כחול: ירידה של יותר מ-30%. האחוזים במסך מתייחסים לשטח הפתוח ברדיוס 150 מטר. <span className="tag computed">חישוב</span></li>
+            <li><b>לכל בית בטבלה.</b> נבדקים התאים הפתוחים עד 8 מטר מקו המתאר שלו. המהירות מוצגת כמכפלה של הרוח החופשית: ×1.00 היא רוח שלא הופרעה, ×0.50 חצי ממנה. "השינוי" הוא ההפרש בין היום לאחרי הבינוי, באחוזים מהרוח החופשית, ו"הנקודה החזקה" היא התא המהיר ביותר ליד הבית אחרי הבינוי. <span className="tag computed">חישוב</span></li>
+          </ol>
+          <div className="note"><b>מה החישוב לא יודע.</b> הוא דו ממדי: הגובה משפיע רק על אורך צל הרוח, ולא על ההאצה. אין בו רוח שיורדת מחזית גבוהה אל הרחוב, מערבולות בפינות, משבים או השפעת המדרון. בבנייה גבוהה על קו רכס התופעות האלה בדרך כלל <b>מחמירות</b> את התמונה, ולכן נדרשת בדיקת רוחות מוסמכת. <span className="tag reading">פרשנות</span></div>
         </div>
       </div>
     </main>

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import Section from '../ui/Section'
 import MapCanvas from '../ui/MapCanvas'
-import { adjacent, centroid, sideOf, site, type Pt, type Adjacent } from '../lib/site'
+import { adjacent, centroid, sideOf, site, houseNo, type Pt, type Adjacent } from '../lib/site'
 import { useHome } from '../lib/home'
 
 const HEB = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז']
-/** the number of a house on this page: its rank by distance to a proposed building. The map, the table and the cuts all use it. */
-const NUM = new Map(adjacent.map((x, i) => [x.n.id, i + 1]))
+/** the number of a house: the one number it carries on every page */
+const NUM = { get: (id: string) => houseNo(id) }
 type Key = 'num' | 'edge' | 'd' | 'floors' | 'rise' | 'ratio'
 const VAL: Record<Key, (x: Adjacent) => number> = { num: x => NUM.get(x.n.id)!, edge: x => x.toEdge, d: x => x.d, floors: x => (x.b.kind === 'apt' ? x.b.floors ?? 0 : 0), rise: x => x.rise, ratio: x => x.rise / Math.max(1, x.d) }
 const COLS: [Key, string][] = [['num', 'בית קיים'], ['edge', 'עד גבול התוכנית'], ['d', 'עד הבניין המוצע'], ['floors', 'הבניין'], ['rise', 'קצה הגג מעל קרקע הבית'], ['ratio', 'יחס גובה למרחק']]
@@ -89,6 +89,7 @@ export default function Sections() {
           <p className="small">תוכנית בקנה מידה, צפון למעלה. המידות נמדדות בין קווי המתאר של המבנים: הבתים הקיימים לפי מיפוי OpenStreetMap, והבניינים המוצעים לפי תשריט הניקוז 1:500. <b>דיוק: כ-2 מטר.</b> הבתים הדו משפחתיים המוצעים ממוקמים בקירוב, ולכן המרחק אליהם מוצג לפי קו הבניין המחייב של 4 מטר.</p>
         </div>
         <div className="card scroll" style={{ padding: 0 }}>
+          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. מספר הבית זהה בכל הדפים.</p>
           <table className="t">
             <thead><tr>{COLS.map(([k, l]) => (
               <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
