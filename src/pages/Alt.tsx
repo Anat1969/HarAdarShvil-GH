@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import MapCanvas from '../ui/MapCanvas'
 import Section from '../ui/Section'
 import { ALT_LAYERS } from '../ui/altDraw'
-import { HouseName, houseText, focusRow } from '../ui/House'
+import { HouseName, houseText, focusRow, HouseSearch, useHouseSearch } from '../ui/House'
 import { useAddresses } from '../lib/address'
 import { altAdjacent, altRaw, altBuildings, ALT_METRICS, ALT_DOCS, ALT_CLUSTERS, ALT_TRAFFIC, type AltAdjacent, type Metric } from '../lib/alt'
 import { loadClimate, solveFlow, sampleFlow, flowStats, houseWind, prevailing, DIR16, type Climate } from '../lib/wind'
@@ -27,6 +27,7 @@ const SEASONS: [number, string][] = [[12, 'חורף'], [3, 'אביב'], [6, 'ק�
 
 export default function Alt() {
   useAddresses()
+  const hs = useHouseSearch()
   const [home, setHome] = useHome()
   const [view, setView0] = useLocal<'plan' | 'model' | 'wind'>('haradar.alt.view', 'plan')
   const [tab, setTab0] = useLocal<Tab>('haradar.alt.tab', 'data')
@@ -180,11 +181,11 @@ export default function Alt() {
           </div>}
 
           {tab === 'houses' && <div className="card scroll" style={{ padding: 0 }} ref={box}>
-            <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. הכתובת והמספר במפה זהים לשאר הדפים. <span className="tag computed">חישוב</span></p>
+            <HouseSearch /><p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. הכתובת והמספר במפה זהים לשאר הדפים. <span className="tag computed">חישוב</span></p>
             <table className="t">
               <thead><tr><th>דירוג</th>{COLS.map(([k, l]) => <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}><button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : k === 'sun' || k === 'rise' ? -1 : 1 }))} title="מיון לפי העמודה">{l}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '▲▼'}</span></button></th>)}<th>המקבץ הקרוב</th></tr></thead>
               <tbody>{rows.map((x, i) => (
-                <tr key={x.n.id} data-id={x.n.id} className={sel.n.id === x.n.id ? 'sel' : ''} onClick={() => { setHome(x.n.id); setCluster(x.b.cluster) }} title="בחירת הבית בתוכנית">
+                <tr key={x.n.id} data-id={x.n.id} hidden={!hs.hit(x.n.id)} className={sel.n.id === x.n.id ? 'sel' : ''} onClick={() => { setHome(x.n.id); setCluster(x.b.cluster) }} title="בחירת הבית בתוכנית">
                   <td className="rank num">{i + 1}</td>
                   <td><HouseName id={x.n.id} /></td>
                   <td className="num"><b>{x.d.toFixed(1)} m</b></td>
@@ -203,11 +204,11 @@ export default function Alt() {
             <div className="stat"><span className="v">×{wst.maxRatio.toFixed(1)}</span><div className="t">ההאצה הגבוהה, יחסית לרוח החופשית</div></div>
           </div>}
           {tab === 'wind' && <div className="card scroll" style={{ padding: 0 }} ref={box}>
-            <p className="sortnow">ממוין לפי <b>השינוי ברוח</b>, מהגדול לקטן. רוח מ{DIR16[dir]}. ×1.00 היא הרוח החופשית. <span className="tag assumed">המחשה</span></p>
+            <HouseSearch /><p className="sortnow">ממוין לפי <b>השינוי ברוח</b>, מהגדול לקטן. רוח מ{DIR16[dir]}. ×1.00 היא הרוח החופשית. <span className="tag assumed">המחשה</span></p>
             <table className="t">
               <thead><tr><th>דירוג</th><th>בית קיים</th><th>הרוח היום</th><th>עם החלופה</th><th>השינוי</th><th>הנקודה החזקה ליד הבית</th><th>המקבץ הקרוב</th></tr></thead>
               <tbody>{hw.map((r, i) => (
-                <tr key={r.x.n.id} data-id={r.x.n.id} className={sel.n.id === r.x.n.id ? 'sel' : ''} onClick={() => { setHome(r.x.n.id); setCluster(r.x.b.cluster) }}>
+                <tr key={r.x.n.id} data-id={r.x.n.id} hidden={!hs.hit(r.x.n.id)} className={sel.n.id === r.x.n.id ? 'sel' : ''} onClick={() => { setHome(r.x.n.id); setCluster(r.x.b.cluster) }}>
                   <td className="rank num">{i + 1}</td><td><HouseName id={r.x.n.id} /></td>
                   <td className="num">{xr(r.before)}</td><td className="num"><b>{xr(r.after)}</b></td>
                   <td className="num">{(r.after - r.before >= 0 ? '+' : '−') + Math.abs((r.after - r.before) * 100).toFixed(0)}</td>

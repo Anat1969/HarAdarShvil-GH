@@ -3,7 +3,7 @@ import { analyse, yearFor, DATES, type Scenario, type HouseResult } from '../lib
 import { site, centroid, sideOf, apartments, houseNo, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import { MONTHS, hm, sunAt, israelTime } from '../lib/sun'
-import { HouseName, AddressBox, HouseLinks, houseText } from '../ui/House'
+import { HouseName, AddressBox, HouseLinks, houseText, HouseSearch, useHouseSearch } from '../ui/House'
 import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import Section from '../ui/Section'
@@ -20,6 +20,7 @@ export default function Shade() {
   const [roof, setRoof] = useState(false)
   const [home, setHome] = useHome()
   useAddresses()
+  const hs = useHouseSearch()
   const [band, setBand] = useState<number | null>(null)
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'winter', dir: -1 })
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null)
@@ -110,12 +111,12 @@ export default function Shade() {
             <div className="stat"><span className="v">{totalWinter.toFixed(0)}</span><div className="t">שעות בית ביום חורף אחד</div></div>
           </div>
           <div className="card scroll" style={{ padding: 0 }} ref={box}>
-            <p className="sortnow">ממוין לפי <b>{({ num: 'מספר הבית', dist: 'מרחק', winter: '21 בדצמבר', equinox: '21 במרץ', summer: '21 ביוני', from: 'תחילת חלון הצל' })[sort.k]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. הדירוג הוא המקום לפי המיון הזה. הכתובת והמספר במפה זהים בכל הדפים.</p>
+            <HouseSearch /><p className="sortnow">ממוין לפי <b>{({ num: 'מספר הבית', dist: 'מרחק', winter: '21 בדצמבר', equinox: '21 במרץ', summer: '21 ביוני', from: 'תחילת חלון הצל' })[sort.k]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. הדירוג הוא המקום לפי המיון הזה. הכתובת והמספר במפה זהים בכל הדפים.</p>
             <table className="t">
               <thead><tr><th title="המקום בטבלה לפי המיון הנוכחי. 1 הוא הראשון במיון">דירוג</th>{th('num', 'בית')}{th('dist', 'מרחק')}{DATES.map(d => th(d.key as Key, d.label))}{th('from', 'חלון הצל בחורף')}</tr></thead>
               <tbody>
                 {rows.map((r, ri) => (
-                  <tr key={r.n.id} data-id={r.n.id} className={(sel?.n.id === r.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': heat(r.winter.lost) } as React.CSSProperties} onClick={() => setHome(r.n.id)}>
+                  <tr key={r.n.id} data-id={r.n.id} hidden={!hs.hit(r.n.id)} className={(sel?.n.id === r.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': heat(r.winter.lost) } as React.CSSProperties} onClick={() => setHome(r.n.id)}>
                     <td className="rank num">{ri + 1}</td><td>{r.n.name ? <><span className="hnum num">·</span>{r.n.name}</> : <HouseName id={r.n.id} fallback={sideOf(r.n.c)} />}</td>
                     <td className="num">{r.n.dist.toFixed(0)} m</td>
                     <td><div className="barcell"><span className="b" style={{ width: (r.winter.lost / max) * 70 }} /><span className="num">{r.winter.lost.toFixed(1)}</span></div></td>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadClimate, solveFlow, sampleFlow, flowStats, houseWind, FLOW_CELL, prevailing, strongSector, SPEED_BINS, SEASONS, DIR16, FLOW_HALF, type Climate, type Rose, type Flow } from '../lib/wind'
 import type { Scenario } from '../lib/shadow'
-import { HouseName, AddressBox, HouseLinks } from '../ui/House'
+import { HouseName, AddressBox, HouseLinks, HouseSearch, useHouseSearch } from '../ui/House'
 import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import { MONTHS } from '../lib/sun'
@@ -49,6 +49,7 @@ const pts = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(0)
 export default function Wind() {
   const [home, setHome] = useHome()
   useAddresses()
+  const hs = useHouseSearch()
   const [band, setBand] = useState<number | null>(null)
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'diff', dir: -1 })
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null)
@@ -135,14 +136,14 @@ export default function Wind() {
             <div className="stat"><span className="v">×{st.maxRatio.toFixed(1)}</span><div className="t">ההאצה הגבוהה, יחסית לרוח החופשית</div></div>
           </div>
         <div className="card scroll" style={{ padding: 0 }} ref={box}>
-          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. רוח מ{DIR16[dir]}. הדירוג הוא המקום לפי המיון הזה. <span className="tag assumed">המחשה</span></p>
+          <HouseSearch /><p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. רוח מ{DIR16[dir]}. הדירוג הוא המקום לפי המיון הזה. <span className="tag assumed">המחשה</span></p>
           <table className="t">
             <thead><tr><th title="המקום בטבלה לפי המיון הנוכחי. 1 הוא הראשון במיון">דירוג</th>{COLS.map(([k, l]) => (
               <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
                 <button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : k === 'num' || k === 'd' ? 1 : -1 }))} title="מיון לפי העמודה">{l}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '▲▼'}</span></button>
               </th>))}</tr></thead>
             <tbody>{rows.map((r, ri) => (
-              <tr key={r.x.n.id} data-id={r.x.n.id} className={(home?.id === r.x.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': band != null ? BANDS[band][0] : 'transparent' } as React.CSSProperties} onClick={() => setHome(r.x.n.id)}>
+              <tr key={r.x.n.id} data-id={r.x.n.id} hidden={!hs.hit(r.x.n.id)} className={(home?.id === r.x.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': band != null ? BANDS[band][0] : 'transparent' } as React.CSSProperties} onClick={() => setHome(r.x.n.id)}>
                 <td className="rank num">{ri + 1}</td><td><HouseName id={r.x.n.id} fallback={sideOf(r.x.n.c)} /></td>
                 <td className="num">{r.x.d.toFixed(1)} m</td>
                 <td className="num">{r.x.rise.toFixed(1)} m</td>
