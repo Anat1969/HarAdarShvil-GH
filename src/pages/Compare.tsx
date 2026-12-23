@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import MapCanvas from '../ui/MapCanvas'
 import Section from '../ui/Section'
-import { HouseName, HouseLinks, houseText, focusRow } from '../ui/House'
+import { HouseName, HouseLinks, houseText, focusRow, HouseSearch, useHouseSearch } from '../ui/House'
 import { useAddresses } from '../lib/address'
 import { compare, type HouseCmp, type Side } from '../lib/compare'
 import { adjacent, centroid, houseNo, sideOf, type Pt } from '../lib/site'
@@ -22,6 +22,7 @@ const cutLine = (from: Pt[], to: Pt[]): { a: Pt; b: Pt } => {
 
 export default function Compare() {
   useAddresses()
+  const hs = useHouseSearch()
   const [home, setHome] = useHome()
   const [tab, setTab] = useLocal<Tab>('haradar.cmp.tab', 'metrics')
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'dP', dir: 1 })
@@ -84,11 +85,11 @@ export default function Compare() {
           {tab === 'metrics' && <p className="small"><b>איך לקרוא:</b> ההפרש הוא החלופה פחות התוכנית המופקדת, באותה יחידה. ריחוף מעל רמת הידע מציג את המקור. <b>מדדי התנועה הם הנחה בשני הצדדים</b>, באותם מקדמים, ולכן הם משקפים רק את מספר יחידות הדיור. <b>מה שלא הושווה:</b> זכויות בנייה, ייעודי קרקע, חניה, ניקוז ותשתיות, כי החלופה היא תכנית בינוי ראשונית ואין בה הנתונים האלה. גם רוח לא הושוותה כאן: היא המחשה, והיא מוצגת בכל דף לחוד.</p>}
 
           {tab === 'houses' && <div className="card scroll" style={{ padding: 0 }} ref={box}>
-            <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. מרחק וגובה במטרים, שמש בשעות ב-21 בדצמבר. <span className="tag computed">חישוב</span></p>
+            <HouseSearch /><p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. מרחק וגובה במטרים, שמש בשעות ב-21 בדצמבר. <span className="tag computed">חישוב</span></p>
             <table className="t cmp">
               <thead><tr>{COLS.map(([k, l]) => <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}><button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : k.startsWith('d') || k === 'num' ? 1 : -1 }))} title="מיון לפי העמודה">{l}<span className="arr">{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>)}</tr></thead>
               <tbody>{list.map(h => (
-                <tr key={h.n.id} data-id={h.n.id} className={sel.n.id === h.n.id ? 'sel' : ''} onClick={() => setHome(h.n.id)} title="בחירת הבית בשתי המפות">
+                <tr key={h.n.id} data-id={h.n.id} hidden={!hs.hit(h.n.id)} className={sel.n.id === h.n.id ? 'sel' : ''} onClick={() => setHome(h.n.id)} title="בחירת הבית בשתי המפות">
                   <td><HouseName id={h.n.id} /></td>
                   <td className="num">{h.dP.toFixed(1)}</td><td className="num alt">{h.dA.toFixed(1)}</td>
                   <td className="num">{h.riseP.toFixed(1)}</td><td className="num alt">{h.riseA.toFixed(1)}</td>

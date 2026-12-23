@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { addressOf, setAddr, useAddresses, STREETS, typedCount } from '../lib/address'
+import { useState, useSyncExternalStore } from 'react'
+import { addressOf, residentOf, unitsOf, setAddr, useAddresses, STREETS, typedCount, type Addr } from '../lib/address'
 import { houseNo, site } from '../lib/site'
 import { IcoCopy } from '../icons'
 
@@ -51,4 +51,36 @@ export function focusRow(box: HTMLElement | null, id: string, flash = true) {
     if (r.top < 70 || r.bottom > innerHeight - 10) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
     if (flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash') }
   })
+}
+
+/* ---- one search for every table of houses: by address, family, owner or phone. The word stays when moving between pages. ---- */
+let QUERY = ''
+const qsubs = new Set<() => void>()
+const setQuery = (v: string) => { QUERY = v; qsubs.forEach(f => f()) }
+const NAMES = new Map(site.neighbours.map(n => [n.id, n.name ?? '']))
+const norm = (t: string) => t.toLowerCase().replace(/["'׳״\-–]/g, '').replace(/\s+/g, ' ').trim()
+/** does a house, or one address of a two-family house, answer the search words? Every word has to appear. */
+export function houseMatch(key: string, q: string, book: Record<string, Addr>): boolean {
+  const words = norm(q).split(' ').filter(Boolean); if (!words.length) return true
+  const keys = key.includes('-') ? [key] : unitsOf(key, book)
+  const text = norm(keys.map(k => { const a = addressOf(k, book), r = residentOf(k, book); return [a.street, a.no, r.family, r.owner, r.phone, r.note].join(' ') }).join(' ') + ' ' + (NAMES.get(key.split('-')[0]) ?? ''))
+  const tokens = text.split(' ')
+  // a house number has to match as a number: "1" finds 1 and 1א, not 13. A longer run of digits is a phone, and may match anywhere.
+  return words.every(w => (/^\d/.test(w) && w.length < 4 ? tokens.some(t => t.startsWith(w) && !/\d/.test(t[w.length] ?? '')) : text.includes(w)))
+}
+/** the current search, as a test for a house id. Re-renders the page when the word or an address changes. */
+export function useHouseSearch(): { q: string; hit: (key: string) => boolean } {
+  const q = useSyncExternalStore(f => { qsubs.add(f); return () => { qsubs.delete(f) } }, () => QUERY)
+  const book = useAddresses()
+  return { q, hit: (key: string) => houseMatch(key, q, book) }
+}
+export function HouseSearch({ found, total }: { found?: number; total?: number }) {
+  const { q } = useHouseSearch()
+  return (
+    <div className="hsearch">
+      <input type="search" value={q} placeholder="חיפוש: משפחה, רחוב או מספר בית" aria-label="חיפוש בטבלה לפי משפחה או כתובת" onChange={e => setQuery(e.target.value)} />
+      {q && <button className="press" onClick={() => setQuery('')}>ניקוי</button>}
+      {q && found != null && <span className="small">{found ? <>נמצאו <b className="num">{found}</b>{total != null && <> מתוך <span className="num">{total}</span></>}</> : 'לא נמצאה שורה מתאימה'}</span>}
+    </div>
+  )
 }
