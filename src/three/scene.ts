@@ -14,6 +14,9 @@ export interface SceneState {
   traffic: boolean; carsPerHour: number
   labels: boolean
   home: string | null
+  /** the address of the chosen house, shown above it; and the addresses of the houses beside the plan, shown with the other labels */
+  homeText?: string
+  addr?: Record<string, string>
 }
 export const VIEWS = [
   { id: 'air', label: 'מבט על', pos: [-170, -250, 190], look: [0, 15, 12] },
@@ -210,7 +213,8 @@ export class SiteScene {
   private cars: { mesh: THREE.Mesh; kind: string }[] = []
   private sim = new TrafficSim()
   private path: { p: THREE.Vector3[]; len: number[]; total: number }
-  private labels: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always' }[] = []
+  private labels: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always'; id?: string }[] = []
+  private homeLabel!: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always'; id?: string }
   private labelLayer: HTMLElement
   private raf = 0
   private clock = new THREE.Clock()
@@ -462,6 +466,9 @@ export class SiteScene {
     }
     for (const n of site.neighbours) if (n.name && n.dist < 220) mk(n.name, V(n.c[0], n.c[1], n.ground + n.h + 3), 'always', 'quiet')
     mk('צפון', V(0, 235, ground(0, 235) + 8), 'always', 'north')
+    // one label per house beside the plan (its address), and one for the chosen house; the text is filled in apply()
+    for (const n of site.neighbours) if (!n.public && n.dist < 60) { mk('', V(n.c[0], n.c[1], n.ground + n.h + 2), 'always', 'addr'); this.labels[this.labels.length - 1].id = n.id }
+    mk('', V(0, 0, 0), 'always', 'home'); this.homeLabel = this.labels[this.labels.length - 1]
   }
 
   /* ---------------- state ---------------- */
@@ -479,6 +486,7 @@ export class SiteScene {
     this.gCars.visible = s.traffic && s.scenario !== 'existing'
     this.gWind.visible = s.wind
     for (const l of this.labels) l.el.style.display = s.labels && (l.group === 'always' || s.scenario !== 'existing') ? '' : 'none'
+    for (const l of this.labels) if (l.id) { const t = l.id === s.home ? '' : s.addr?.[l.id] ?? ''; l.el.textContent = t; if (!t) l.el.style.display = 'none' }
     // sun
     const sun = sunAt(israelTime(s.month, s.day, s.hour))
     const up = Math.max(0, Math.sin(sun.alt))
@@ -495,6 +503,10 @@ export class SiteScene {
     const h = s.home ? site.neighbours.find(n => n.id === s.home) : null
     this.homeMarker.visible = !!h
     if (h) this.homeMarker.position.copy(V(h.c[0], h.c[1], h.ground + h.h + 6))
+    // the chosen house always carries its address, with or without the other labels
+    this.homeLabel.el.textContent = h ? s.homeText ?? '' : ''
+    this.homeLabel.el.style.display = h && s.homeText ? '' : 'none'
+    if (h) this.homeLabel.at.copy(V(h.c[0], h.c[1], h.ground + h.h + 11))
     // wind field
     if (s.wind) {
       const key = s.scenario + '|' + s.windFrom

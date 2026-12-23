@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SiteScene, VIEWS, type SceneState, type Scenario } from '../three/scene'
 import { MONTHS, hm, daylight, sunAt, israelTime } from '../lib/sun'
 import { useHome } from '../lib/home'
 import { useLocal } from '../lib/route'
 import { DIR16 } from '../lib/wind'
-import { sideOf } from '../lib/site'
+import { sideOf, site } from '../lib/site'
+import { addressOf, useAddresses } from '../lib/address'
+import { HouseLinks, houseText } from '../ui/House'
 import { IcoPlay, IcoPause, IcoCamera, IcoHome, IcoWind, IcoCar, IcoLabel } from '../icons'
 import { SunDial, WindRose } from '../ui/Dials'
 
@@ -34,7 +36,9 @@ export default function Model() {
     return () => { s.dispose(); sc.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => { sc.current?.set({ ...st, home: home?.id ?? null }) }, [st, home])
+  const book = useAddresses()
+  const addr = useMemo(() => Object.fromEntries(site.neighbours.filter(n => !n.public && n.dist < 60).map(n => { const a = addressOf(n.id, book); return [n.id, a.known ? a.text : ''] })), [book])
+  useEffect(() => { sc.current?.set({ ...st, home: home?.id ?? null, homeText: home ? (home.public ? home.name ?? '' : houseText(home.id)) : '', addr }) }, [st, home, addr])
   useEffect(() => {
     if (play === 'off') return
     const id = setInterval(() => setSt(p => {
@@ -95,7 +99,8 @@ export default function Model() {
           <section>
             <h3>נקודת מבט</h3>
             <div className="chips wrap">{VIEWS.map(v => <button key={v.id} className="chip" aria-pressed={view === v.id} onClick={() => { setView(v.id); sc.current?.setView(v.id) }}>{v.label}</button>)}</div>
-            <div className="note"><b>הבית שלי:</b> לחיצה כפולה על בית במודל מסמנת אותו. {home ? <>נבחר בית ב{sideOf(home.c)} המתחם, <span className="num">{home.dist.toFixed(0)}</span> מטר מגבול התוכנית.</> : 'עדיין לא נבחר בית.'}</div>
+            <div className="note"><b>הבית שלי:</b> לחיצה כפולה על בית במודל מסמנת אותו. {home ? <>נבחר <b>{home.public ? home.name : houseText(home.id)}</b>, ב{sideOf(home.c)} המתחם, <span className="num">{home.dist.toFixed(0)}</span> מטר מגבול התוכנית. הכתובת מסומנת מעל הבית.</> : 'עדיין לא נבחר בית.'} "כיתוב" מציג את הכתובות של הבתים הצמודים.</div>
+            {home && !home.public && <HouseLinks id={home.id} here="model" />}
             <div className="row">
               <button className="press" disabled={!home} onClick={() => { setView('home'); home && sc.current?.viewFrom(home) }}><IcoHome />המבט מהבית שלי</button>
               <button className="press" onClick={shot}><IcoCamera />שמירת הדמיה</button>

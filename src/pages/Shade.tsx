@@ -3,7 +3,7 @@ import { analyse, yearFor, DATES, type Scenario, type HouseResult } from '../lib
 import { site, centroid, sideOf, apartments, houseNo, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import { MONTHS, hm, sunAt, israelTime } from '../lib/sun'
-import { HouseName, AddressBox, houseText } from '../ui/House'
+import { HouseName, AddressBox, HouseLinks, houseText } from '../ui/House'
 import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import Section from '../ui/Section'
@@ -72,7 +72,9 @@ export default function Shade() {
   const start: Pt | null = sel && target ? [sel.n.c[0] - (target[0] - sel.n.c[0]) * 0.12, sel.n.c[1] - (target[1] - sel.n.c[1]) * 0.12] : null
   const s0 = sel && start ? Math.hypot(sel.n.c[0] - start[0], sel.n.c[1] - start[1]) : 0
   return (
-    <main className="page stack rise">
+    <main className="page wide stack rise">
+      <div className="ws">
+      <div className="ws-head">
       <div className="row">
         <div className="grow">
           <div className="kicker">צל · מטרת הדף: כמה שמש מאבד כל בית</div>
@@ -85,30 +87,23 @@ export default function Shade() {
         <div className="chips"><button className="chip" aria-pressed={!roof} onClick={() => setRoof(false)}>בגובה חלון, 2 מטר</button><button className="chip" aria-pressed={roof} onClick={() => setRoof(true)}>בגובה הגג, לדוד שמש ולפאנלים</button></div>
         <span className="tag computed">חישוב</span>
       </div>
-      <div className="golden rev">
-        <div className="stack">
-          <MapCanvas scenario={scn} home={sel?.n.id} onPick={pick} zones={false} deps={[res, band, num]} draw={({ ctx, X, Y }) => {
+      </div>
+        <div className="ws-map">
+          <MapCanvas scenario={scn} home={sel?.n.id} onPick={pick} zones={false} deps={[res, band, num]} addr={140} addrFilter={id => band == null || res.some(r => r.n.id === id && inBand(r))} draw={({ ctx, X, Y }) => {
             if (band != null) { ctx.fillStyle = 'rgba(247,246,241,.72)'; ctx.fillRect(0, 0, 900, 900) }
             for (const r of res) { if (!inBand(r)) continue; ctx.fillStyle = heat(r.winter.lost); ctx.beginPath(); r.n.p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.closePath(); ctx.fill() }
             if (sel) { ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath(); sel.n.p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.closePath(); ctx.stroke() }
-            ctx.textAlign = 'center'; ctx.font = '600 12px Chivo'
-            for (const r of res) {
-              const k = num.get(r.n.id); if (!k || !inBand(r)) continue
-              const cx = X(r.n.c[0]), cy = Y(r.n.c[1])
-              ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 9.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#33332f'; ctx.lineWidth = 1; ctx.stroke()
-              ctx.fillStyle = '#1d1d1b'; ctx.fillText(String(k), cx, cy + 4.2)
-            }
           }} />
           <div className="legend pick" role="group" aria-label="מקרא: שעות שמש שנלקחות ב-21 בדצמבר">
             <span>שעות שמש שנלקחות ב-21 בדצמבר:</span>
             {BANDS.map(([c, l], i) => <button key={l} className="lg" aria-pressed={band === i} onClick={() => setBand(b => (b === i ? null : i))} title="הבלטה במפה ובטבלה"><i style={{ background: c }} />{l}<span className="num hx-n">{counts[i]}</span></button>)}
             {band != null && <button className="press" onClick={() => setBand(null)}>הצגת הכול</button>}
           </div>
-          {sel && <p className="small picked"><span className="hnum num">{houseNo(sel.n.id) || '·'}</span><b>{sel.n.name ?? houseText(sel.n.id)}</b>: <b className="bad">{sel.winter.lost.toFixed(1)} שעות</b> נלקחות בחורף, במרחק <span className="num">{sel.n.dist.toFixed(0)} m</span>. <a href="#/shade" onClick={e => { e.preventDefault(); document.getElementById('shade-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>לחתך ולפירוט השנתי</a></p>}
-          {sel && !sel.n.public && <AddressBox id={sel.n.id} />}
-          <p className="small">לחיצה על בית במפה <b>ממקדת את השורה שלו בטבלה</b> ובוחרת אותו כ"בית שלי". לחיצה על צבע במקרא מבליטה את הבתים של אותה דרגה במפה ובטבלה.</p>
+          <p className="small">לחיצה על בית בתוכנית <b>בוחרת אותו גם בטבלה</b>. לחיצה על צבע במקרא מבליטה את הבתים של אותה דרגה בתוכנית ובטבלה. המספר על כל בית הוא מספר הבית בכתובת.</p>
         </div>
-        <div className="stack">
+        <div className="ws-side">
+          {sel && (sel.n.public ? <p className="small picked"><b>{sel.n.name}</b>: <b className="bad">{sel.winter.lost.toFixed(1)} שעות</b> נלקחות בחורף.</p> : <HouseLinks id={sel.n.id} here="shade"><b className="bad">{sel.winter.lost.toFixed(1)} שעות</b> נלקחות בחורף. <a href="#/shade" onClick={e => { e.preventDefault(); document.getElementById('shade-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>לחתך ולפירוט השנתי</a></HouseLinks>)}
+          {sel && !sel.n.public && <AddressBox id={sel.n.id} />}
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{hit1}</span><div className="t">בתים, שעה ומעלה</div></div>
             <div className="stat"><span className="v">{hit2}</span><div className="t">בתים, שעתיים ומעלה</div></div>

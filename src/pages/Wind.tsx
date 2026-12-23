@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadClimate, solveFlow, sampleFlow, flowStats, houseWind, FLOW_CELL, prevailing, strongSector, SPEED_BINS, SEASONS, DIR16, FLOW_HALF, type Climate, type Rose, type Flow } from '../lib/wind'
 import type { Scenario } from '../lib/shadow'
-import { HouseName, AddressBox, houseText } from '../ui/House'
+import { HouseName, AddressBox, HouseLinks } from '../ui/House'
 import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import { MONTHS } from '../lib/sun'
@@ -81,38 +81,21 @@ export default function Wind() {
   }, [focus])
   const share = rose ? rose.dirs[dir].reduce((a, b) => a + b, 0) / rose.n : null
   return (
-    <main className="page stack rise">
+    <main className="page wide stack rise">
+      <div className="ws">
+      <div className="ws-head">
       <div>
         <div className="kicker">רוח · מטרת הדף: מאיפה נושבת הרוח, ומה הבניינים עושים לה</div>
         <h1>{prev ? <>הרוח באה בעיקר מ<mark>{DIR16[prev.k]}</mark>, והמסמך הסביבתי לא בדק מה יקרה לה בין הבניינים</> : <>המסמך הסביבתי מציג מהירות רוח בגובה 100 מטר, ולא בודק מה קורה בגובה הולך הרגל</>}</h1>
       </div>
       <p className="lead">במסמך הסביבתי מופיע ממוצע של <b className="num">6.26</b> מטר לשנייה בגובה <b>100 מטר</b>, נתון שנועד לטורבינות. אין בו שושנת רוחות לאתר, ואין בדיקה של האצת רוח במעברים בין בניינים של 5 עד 7 קומות על קו רכס.</p>
-      <div className="golden">
-        <div className="card stack">
-          <div className="row"><h3 className="grow">שושנת הרוחות של האתר</h3><span className="tag fact">נתוני ERA5</span></div>
-          <div className="chips"><button className="chip" aria-pressed={season < 0} onClick={() => setSeason(-1)}>כל השנה</button>{SEASONS.map((s, i) => <button key={s} className="chip" aria-pressed={season === i} onClick={() => setSeason(i)}>{s}</button>)}</div>
-          {rose ? <>
-            <RoseChart r={rose} pick={dir} onPick={k => { setDir(k); setTouched(true) }} />
-            <div className="legend">מטר לשנייה: {BIN_LAB.map((l, i) => <span key={l}><i style={{ background: BIN_COL[i] }} />{l}</span>)}</div>
-            <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
-              <div className="stat"><span className="v">{rose.mean.toFixed(1)}</span><div className="t">מטר לשנייה בממוצע, בגובה 10 מטר</div></div>
-              <div className="stat"><span className="v">{(prev!.share * 100).toFixed(0)}%</span><div className="t">מהשעות מ{DIR16[prev!.k]}</div></div>
-              <div className="stat"><span className="v">{rose.p95.toFixed(1)}</span><div className="t">מטר לשנייה ב-5% השעות החזקות</div></div>
-            </div>
-            {strong && strong.hours > 0 && <p className="small">הרוחות החזקות, מעל 8 מטר לשנייה, באות בעיקר מ<b>{DIR16[strong.k]}</b>.</p>}
-            <svg viewBox="0 0 360 90" style={{ width: '100%' }} role="img" aria-label="מהירות רוח ממוצעת לפי חודש">
-              {cl!.byMonth.map((v, i) => <g key={i} transform={`translate(${12 + i * 28.5},0)`}><rect x="0" y={66 - v * 11} width="20" height={v * 11} fill="#7fa3bf" /><text x="10" y={62 - v * 11} fontSize="9.5" textAnchor="middle" fontFamily="Chivo" fill="#33332f">{v.toFixed(1)}</text><text x="10" y="80" fontSize="9" textAnchor="middle" fill="#55554f">{MONTHS[i].slice(0, 3)}</text></g>)}
-            </svg>
-            <p className="small">מקור: מודל האקלים ERA5 דרך Open-Meteo, כל שעה בשנים {cl!.from.slice(0, 4)} עד {cl!.to.slice(0, 4)}, <span className="num">{rose.n.toLocaleString('he-IL')}</span> שעות. תא המודל גדול מהיישוב, ולכן זו רוח אזורית ולא מדידה באתר.</p>
-          </> : err ? <div className="note">נתוני הרוח לא נטענו כרגע ({err}). מפת הזרימה שלצד עובדת גם בלעדיהם: בוחרים כיוון ידנית.</div> : <p className="small">טוען שלוש שנים של נתוני רוח...</p>}
-          {!rose && <div className="chips">{[0, 2, 4, 6, 8, 10, 12, 14].map(k => <button key={k} className="chip" aria-pressed={dir === k} onClick={() => { setDir(k); setTouched(true) }}>{DIR16[k]}</button>)}</div>}
-        </div>
-        <div className="stack">
           <div className="row">
             <div className="chips"><button className="chip" aria-pressed={scn === 'existing'} onClick={() => setScn('existing')}>היום</button><button className="chip" aria-pressed={scn === 'appendix'} onClick={() => setScn('appendix')}>לפי נספח הבינוי</button><button className="chip" aria-pressed={scn === 'envelope'} onClick={() => setScn('envelope')}>לפי המעטפת</button></div>
             <span className="tag assumed">המחשה</span>
           </div>
-          <MapCanvas scenario={scn} animate zones={false} half={FLOW_HALF} home={home?.id} onPick={pick} deps={[flow, band, hw]} draw={({ ctx, X, Y, s }, _t, dt) => {
+      </div>
+      <div className="ws-map">
+          <MapCanvas scenario={scn} animate zones={false} half={FLOW_HALF} home={home?.id} onPick={pick} deps={[flow, band, hw]} addr={140} addrFilter={id => band == null || hw.some(r => r.x.n.id === id && inBand(r))} draw={({ ctx, X, Y, s }, _t, dt) => {
             const f = flow, n = f.n
             ctx.globalAlpha = 0.55
             for (let j = 1; j < n - 1; j += 1) for (let i = 1; i < n - 1; i += 1) {
@@ -137,29 +120,20 @@ export default function Wind() {
               if (p.life < 0 || Math.abs(p.x) > f.half || Math.abs(p.y) > f.half || r < 0.02) { p.x = (Math.random() * 2 - 1) * f.half; p.y = (Math.random() * 2 - 1) * f.half; p.life = 2 + Math.random() * 4 }
             }
             ctx.globalAlpha = 1
-            // the houses of the table carry their number, the same one as on the other pages
-            ctx.textAlign = 'center'; ctx.font = '600 11px Chivo'
-            for (const r of hw) {
-              if (!inBand(r)) continue
-              const cx = X(r.x.n.c[0]), cy = Y(r.x.n.c[1])
-              ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 8.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#33332f'; ctx.lineWidth = 1; ctx.stroke()
-              ctx.fillStyle = '#1d1d1b'; ctx.fillText(String(houseNo(r.x.n.id)), cx, cy + 4)
-            }
           }} />
           <div className="legend pick" role="group" aria-label="מקרא">
             {BANDS.map(([c, l, f], i) => <button key={l} className="lg" aria-pressed={band === i} onClick={() => setBand(v => (v === i ? null : i))} title="הבלטת הבתים במפה ובטבלה"><i style={{ background: c }} />{l}<span className="num hx-n">{hw.filter(f).length}</span></button>)}
             {band != null && <button className="press" onClick={() => setBand(null)}>הצגת הכול</button>}
           </div>
+          <p className="small">רוח מ<b>{DIR16[dir]}</b>{share != null && <>, <span className="num">{(share * 100).toFixed(0)}%</span> מהשעות</>}. לחיצה על גזרה בשושנה מחליפה כיוון.</p>
+      </div>
+      <div className="ws-side">
+        {home && adjacent.some(x => x.n.id === home.id) && <HouseLinks id={home.id} here="wind">{(() => { const r = hw.find(h => h.x.n.id === home.id)!; return <>הרוח ליד הבית <b className="num">{x(r.before)}</b> היום ו-<b className="num">{x(r.after)}</b> אחרי הבינוי</> })()}</HouseLinks>}
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{(st.faster * 100).toFixed(0)}%</span><div className="t">מהשטח הפתוח: רוח מואצת</div></div>
             <div className="stat"><span className="v">{(st.calmer * 100).toFixed(0)}%</span><div className="t">מהשטח הפתוח: צל רוח</div></div>
             <div className="stat"><span className="v">×{st.maxRatio.toFixed(1)}</span><div className="t">ההאצה הגבוהה, יחסית לרוח החופשית</div></div>
           </div>
-          <p className="small">רוח מ<b>{DIR16[dir]}</b>{share != null && <>, <span className="num">{(share * 100).toFixed(0)}%</span> מהשעות</>}. לחיצה על גזרה בשושנה מחליפה כיוון.</p>
-          <div className="note"><b>זו המחשה ולא חוות דעת.</b> המודל פותר זרימה דו ממדית סביב טביעות הבניינים ומוסיף צל רוח מאחוריהם. הוא לא מחשב מערבולות, רוח יורדת מחזית גבוהה או השפעת טופוגרפיה. הוא כן מראה <b>איפה צפויים מעברים צרים וצל רוח</b>, ולמה נדרשת בדיקת רוחות מוסמכת לפני אישור.</div>
-        </div>
-      </div>
-      <div className="golden">
         <div className="card scroll" style={{ padding: 0 }} ref={box}>
           <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. רוח מ{DIR16[dir]}. הדירוג הוא המקום לפי המיון הזה. <span className="tag assumed">המחשה</span></p>
           <table className="t">
@@ -181,6 +155,28 @@ export default function Wind() {
           {home && adjacent.some(x => x.n.id === home.id) && <AddressBox id={home.id} />}
         </div>
         <div className="card stack">
+          <div className="row"><h3 className="grow">שושנת הרוחות של האתר</h3><span className="tag fact">נתוני ERA5</span></div>
+          <div className="chips"><button className="chip" aria-pressed={season < 0} onClick={() => setSeason(-1)}>כל השנה</button>{SEASONS.map((s, i) => <button key={s} className="chip" aria-pressed={season === i} onClick={() => setSeason(i)}>{s}</button>)}</div>
+          {rose ? <>
+            <RoseChart r={rose} pick={dir} onPick={k => { setDir(k); setTouched(true) }} />
+            <div className="legend">מטר לשנייה: {BIN_LAB.map((l, i) => <span key={l}><i style={{ background: BIN_COL[i] }} />{l}</span>)}</div>
+            <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
+              <div className="stat"><span className="v">{rose.mean.toFixed(1)}</span><div className="t">מטר לשנייה בממוצע, בגובה 10 מטר</div></div>
+              <div className="stat"><span className="v">{(prev!.share * 100).toFixed(0)}%</span><div className="t">מהשעות מ{DIR16[prev!.k]}</div></div>
+              <div className="stat"><span className="v">{rose.p95.toFixed(1)}</span><div className="t">מטר לשנייה ב-5% השעות החזקות</div></div>
+            </div>
+            {strong && strong.hours > 0 && <p className="small">הרוחות החזקות, מעל 8 מטר לשנייה, באות בעיקר מ<b>{DIR16[strong.k]}</b>.</p>}
+            <svg viewBox="0 0 360 90" style={{ width: '100%' }} role="img" aria-label="מהירות רוח ממוצעת לפי חודש">
+              {cl!.byMonth.map((v, i) => <g key={i} transform={`translate(${12 + i * 28.5},0)`}><rect x="0" y={66 - v * 11} width="20" height={v * 11} fill="#7fa3bf" /><text x="10" y={62 - v * 11} fontSize="9.5" textAnchor="middle" fontFamily="Chivo" fill="#33332f">{v.toFixed(1)}</text><text x="10" y="80" fontSize="9" textAnchor="middle" fill="#55554f">{MONTHS[i].slice(0, 3)}</text></g>)}
+            </svg>
+            <p className="small">מקור: מודל האקלים ERA5 דרך Open-Meteo, כל שעה בשנים {cl!.from.slice(0, 4)} עד {cl!.to.slice(0, 4)}, <span className="num">{rose.n.toLocaleString('he-IL')}</span> שעות. תא המודל גדול מהיישוב, ולכן זו רוח אזורית ולא מדידה באתר.</p>
+          </> : err ? <div className="note">נתוני הרוח לא נטענו כרגע ({err}). מפת הזרימה שלצד עובדת גם בלעדיהם: בוחרים כיוון ידנית.</div> : <p className="small">טוען שלוש שנים של נתוני רוח...</p>}
+          {!rose && <div className="chips">{[0, 2, 4, 6, 8, 10, 12, 14].map(k => <button key={k} className="chip" aria-pressed={dir === k} onClick={() => { setDir(k); setTouched(true) }}>{DIR16[k]}</button>)}</div>}
+        </div>
+          <div className="note"><b>זו המחשה ולא חוות דעת.</b> המודל פותר זרימה דו ממדית סביב טביעות הבניינים ומוסיף צל רוח מאחוריהם. הוא לא מחשב מערבולות, רוח יורדת מחזית גבוהה או השפעת טופוגרפיה. הוא כן מראה <b>איפה צפויים מעברים צרים וצל רוח</b>, ולמה נדרשת בדיקת רוחות מוסמכת לפני אישור.</div>
+      </div>
+      </div>
+        <div className="card stack">
           <h2>איך חושבה הרוח, ועל מה החישוב נשען</h2>
           <p><mark>אין מסמך בתוכנית שבדק את הרוח בין הבניינים.</mark> במסמך הסביבתי מופיע רק ממוצע של 6.26 מטר לשנייה בגובה 100 מטר. לכן החישוב כאן נעשה באפליקציה, והוא <b>המחשה</b> שמראה היכן נדרשת בדיקה, ולא תחליף לה.</p>
           <ol className="how">
@@ -193,7 +189,6 @@ export default function Wind() {
           </ol>
           <div className="note"><b>מה החישוב לא יודע.</b> הוא דו ממדי: הגובה משפיע רק על אורך צל הרוח, ולא על ההאצה. אין בו רוח שיורדת מחזית גבוהה אל הרחוב, מערבולות בפינות, משבים או השפעת המדרון. בבנייה גבוהה על קו רכס התופעות האלה בדרך כלל <b>מחמירות</b> את התמונה, ולכן נדרשת בדיקת רוחות מוסמכת. <span className="tag reading">פרשנות</span></div>
         </div>
-      </div>
     </main>
   )
 }
