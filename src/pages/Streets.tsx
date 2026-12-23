@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { IcoDown } from '../icons'
 import MapCanvas from '../ui/MapCanvas'
 import { focusRow, HouseLinks, HouseSearch, useHouseSearch } from '../ui/House'
-import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, type Addr } from '../lib/address'
-import { groupLink } from '../lib/cloud'
+import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, refreshShared, sharedSyncedAt, sharedCount, type Addr } from '../lib/address'
+import { groupLink, joinGroup } from '../lib/cloud'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import baked from '../data/addresses.json'
@@ -74,11 +74,12 @@ export default function Streets() {
   const [all, setAll] = useLocal<boolean>('haradar.streets.all2', true)
   const hs = useHouseSearch()
   // the tables sort by any column; the default is the first row before the others, then by house number
-  const [sort, setSort] = useState<{ k: string; dir: 1 | -1 }>({ k: 'no', dir: 1 })
-  const SORTS: [string, string][] = [['no', 'מספר הבית'], ...FIELDS.map(f => [f[0] as string, f[1]] as [string, string]), ['foot', 'תכסית'], ['edge', 'המרחק מהקו הכחול']]
-  const th = (k: string, label: string, title?: string) => <th key={k} title={title} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}><button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : 1 }))} title="מיון לפי העמודה">{label}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>
+  const [sort, setSort] = useState<{ k: string; dir: 1 | -1 }>({ k: 'street', dir: 1 })
+  const SORTS: [string, string][] = [['street', 'רחוב'], ['no', 'מספר הבית'], ...FIELDS.map(f => [f[0] as string, f[1]] as [string, string]), ['foot', 'תכסית'], ['edge', 'המרחק מהקו הכחול']]
+  const sb = (k: string, label: string) => <button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : 1 }))} title="מיון לפי העמודה">{label}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button>
+  const th = (k: string, label: string, title?: string) => <th key={k} title={title} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>{sb(k, label)}</th>
   const [copied, setCopied] = useState(false)
-  const [paste, setPaste] = useState(''), [got, setGot] = useState<number | null>(null), [linked, setLinked] = useState(false)
+  const [paste, setPaste] = useState(''), [got, setGot] = useState<number | null>(null), [linked, setLinked] = useState(false), [join, setJoin] = useState(''), [joinErr, setJoinErr] = useState(false)
   const shared = isShared()
   const upload = async (f?: File) => { if (!f) return; try { setGot(importTable(await readXlsx(f))) } catch { setGot(-1) } }
   const box = useRef<HTMLDivElement>(null)
@@ -135,12 +136,21 @@ export default function Streets() {
           </div>
           {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
           {shared
-            ? <p className="small picked"><b>רשימה משותפת, אונליין.</b> כל מה שנכתב כאן נשמר מיד, ונראה לכל מי שפתח את הקישור הפרטי. הרשימה מתעדכנת מעצמה כל 20 שניות. מי שנכנס לאתר בלי הקישור הפרטי לא רואה שמות. <button className="press" onClick={async () => { try { await navigator.clipboard.writeText(groupLink()); setLinked(true); setTimeout(() => setLinked(false), 2500) } catch { /* ignore */ } }}>{linked ? 'הקישור הועתק' : 'העתקת הקישור הפרטי לדיירים'}</button></p>
-            : <p className="small picked"><b>במכשיר הזה בלבד.</b> מה שממלאים כאן נשמר במכשיר ובענן תחת המפתח הפרטי שלו, ואחרים לא רואים אותו. הרשימה המשותפת של הדיירים נפתחת רק מהקישור הפרטי שנשלח אליהם.</p>}
+            ? <div className="small picked stack" style={{ gap: 6 }}>
+                <div><b>המכשיר מחובר לרשימה המשותפת.</b> כל מה שדייר ממלא דרך הקישור הפרטי נשמר מיד בענן ומופיע כאן, וגם מה שנכתב כאן מופיע אצלו. <b className="num">{sharedCount()}</b> כתובות מולאו עד עכשיו ברשימה. {sharedSyncedAt() ? <>נקרא לאחרונה ב-<span className="num">{new Date(sharedSyncedAt()).toLocaleTimeString('he-IL')}</span>, ומתעדכן מעצמו כל 20 שניות.</> : 'קורא את הרשימה...'}</div>
+                <div className="row"><button className="press" onClick={async () => { try { await navigator.clipboard.writeText(groupLink()); setLinked(true); setTimeout(() => setLinked(false), 2500) } catch { /* ignore */ } }}>{linked ? 'הקישור הועתק' : 'העתקת הקישור הפרטי לדיירים'}</button><button className="press" onClick={refreshShared}>רענון עכשיו</button></div>
+                <div>כדי לראות את הרשימה ממכשיר נוסף, פותחים בו פעם אחת את אותו קישור פרטי. מי שנכנס לאתר בלי הקישור לא רואה שמות.</div>
+              </div>
+            : <div className="small picked stack" style={{ gap: 6 }}>
+                <div><b>המכשיר הזה לא מחובר לרשימה המשותפת.</b> לכן לא רואים כאן מה שהדיירים מילאו, ומה שנכתב כאן נשמר רק במכשיר. כדי להתחבר, מדביקים כאן פעם אחת את הקישור הפרטי שנשלח לדיירים.</div>
+                <div className="row"><input className="in" style={{ flex: '1 1 220px', padding: '7px 10px', background: '#fff', direction: 'ltr' }} value={join} placeholder="הקישור הפרטי" aria-label="הדבקת הקישור הפרטי" onChange={e => { setJoin(e.target.value); setJoinErr(false) }} /><button className="press primary" onClick={() => setJoinErr(!joinGroup(join))}>חיבור לרשימה המשותפת</button></div>
+                {joinErr && <div><b>לא נמצא מפתח בקישור.</b> צריך להדביק את הקישור המלא, כולל החלק שאחרי g=.</div>}
+              </div>}
           <HouseSearch found={rows.filter(r => hs.hit(r.key)).length} total={rows.length} />
           <div className="stack" ref={box} style={{ gap: 14 }}>
-            {streets.map(st => {
+            {(() => {
               const cmp = (a: (typeof rows)[number], b: (typeof rows)[number]) => {
+                if (sort.k === 'street') return (streets.indexOf(a.a.street) - streets.indexOf(b.a.street)) * sort.dir
                 if (sort.k === 'no') return (num(a.a.no) - num(b.a.no) || a.a.no.localeCompare(b.a.no, 'he')) * sort.dir
                 if (sort.k === 'foot' || sort.k === 'edge') return (a[sort.k] - b[sort.k]) * sort.dir
                 const x = String(a.res[sort.k as keyof Addr] ?? ''), y = String(b.res[sort.k as keyof Addr] ?? '')
@@ -148,18 +158,17 @@ export default function Streets() {
                 const nx = parseFloat(x), ny = parseFloat(y)
                 return (sort.k !== 'family' && sort.k !== 'owner' && sort.k !== 'air' && isFinite(nx) && isFinite(ny) ? nx - ny : x.localeCompare(y, 'he')) * sort.dir
               }
-              const whole = rows.filter(r => r.a.street === st)
-              const list = whole.filter(r => hs.hit(r.key)).sort((a, b) => (sort.k === 'no' && sort.dir > 0 ? Number(b.touch) - Number(a.touch) : 0) || cmp(a, b) || num(a.a.no) - num(b.a.no))
-              if (!list.length) return null
+              // one table for every address. Within a street: the first row before the others, then by house number.
+              const list = rows.filter(r => hs.hit(r.key)).sort((a, b) => cmp(a, b) || streets.indexOf(a.a.street) - streets.indexOf(b.a.street) || Number(b.touch) - Number(a.touch) || num(a.a.no) - num(b.a.no) || a.a.no.localeCompare(b.a.no, 'he'))
               return (
-                <div key={st} className="card scroll" style={{ padding: 0 }}>
-                  <p className="sortnow" style={{ borderInlineStart: `4px solid ${colorOf(st)}` }}><b>{st}</b>: <span className="num">{list.filter(r => r.touch).length}</span> כתובות גובלות{all && <>, ועוד <span className="num">{list.filter(r => !r.touch).length}</span> מעבר לשורה הראשונה</>}. שורה לכל כתובת, ממוין לפי <b>{SORTS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}.{hs.q && <> מוצגות <b className="num">{list.length}</b> מתוך <span className="num">{whole.length}</span>.</>}</p>
+                <div className="card scroll" style={{ padding: 0 }}>
+                  <p className="sortnow">{streets.map(st => <span key={st} style={{ borderInlineStart: `4px solid ${colorOf(st)}`, paddingInlineStart: 5, marginInlineEnd: 10 }}><b>{st}</b> <span className="num">{rows.filter(r => r.a.street === st).length}</span></span>)}שורה לכל כתובת, ממוין לפי <b>{SORTS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}.{hs.q && <> מוצגות <b className="num">{list.length}</b> מתוך <span className="num">{rows.length}</span>.</>}</p>
                   <table className="t st">
                     <colgroup>{[21, 11, 11, 14, 7, 7, 6, 10, 7, 6].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
-                    <thead><tr>{th('no', 'רחוב ומספר')}{FIELDS.map(f => th(f[0] as string, f[1]))}{th('foot', 'תכסית, מ"ר', 'שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי')}{th('edge', "עד הקו, מ'")}</tr></thead>
+                    <thead><tr><th aria-sort={sort.k === 'street' || sort.k === 'no' ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>{sb('street', 'רחוב')} {sb('no', 'מספר')}</th>{FIELDS.map(f => th(f[0] as string, f[1]))}{th('foot', 'תכסית, מ"ר', 'שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי')}{th('edge', "עד הקו, מ'")}</tr></thead>
                     <tbody>{list.map(r => (
                       <tr key={r.key} data-id={r.n.id} data-unit={r.key} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => setHome(r.n.id)}>
-                        <td className="nw">
+                        <td className="nw" style={{ boxShadow: `inset -4px 0 0 ${colorOf(r.a.street)}` }}>
                           <select className="in" value={r.a.street} onChange={e => setAddr(r.key, { street: e.target.value })} aria-label="רחוב" onClick={e => e.stopPropagation()}>{STREETS.map(s => <option key={s}>{s}</option>)}</select>
                           <input className="in no" value={r.a.no} placeholder="מס'" onChange={e => setAddr(r.key, { no: e.target.value })} aria-label="מספר בית" onClick={e => e.stopPropagation()} />
                         </td>
@@ -168,9 +177,10 @@ export default function Streets() {
                         <td className="num nw"><b>{r.edge.toFixed(1)}</b></td>
                       </tr>))}</tbody>
                   </table>
+                  {!list.length && <p className="small" style={{ padding: 10 }}>לא נמצאה שורה מתאימה לחיפוש.</p>}
                 </div>
               )
-            })}
+            })()}
           </div>
           <details className="card" style={{ padding: '10px 14px' }}>
             <summary><b>הזנה בהדבקה, במקום העלאת קובץ</b></summary>
