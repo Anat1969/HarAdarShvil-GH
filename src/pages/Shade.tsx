@@ -3,6 +3,8 @@ import { analyse, yearFor, DATES, type Scenario, type HouseResult } from '../lib
 import { site, centroid, sideOf, apartments, houseNo, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import { MONTHS, hm, sunAt, israelTime } from '../lib/sun'
+import { HouseName, AddressBox, houseText } from '../ui/House'
+import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import Section from '../ui/Section'
 
@@ -17,6 +19,7 @@ export default function Shade() {
   const [scn, setScn] = useState<Scenario>('appendix')
   const [roof, setRoof] = useState(false)
   const [home, setHome] = useHome()
+  useAddresses()
   const [band, setBand] = useState<number | null>(null)
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'winter', dir: -1 })
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null)
@@ -101,7 +104,8 @@ export default function Shade() {
             {BANDS.map(([c, l], i) => <button key={l} className="lg" aria-pressed={band === i} onClick={() => setBand(b => (b === i ? null : i))} title="הבלטה במפה ובטבלה"><i style={{ background: c }} />{l}<span className="num hx-n">{counts[i]}</span></button>)}
             {band != null && <button className="press" onClick={() => setBand(null)}>הצגת הכול</button>}
           </div>
-          {sel && <p className="small picked"><span className="hnum num">{houseNo(sel.n.id) || '·'}</span><b>{sel.n.name ?? `בית ב${sideOf(sel.n.c)}`}</b>: <b className="bad">{sel.winter.lost.toFixed(1)} שעות</b> נלקחות בחורף, במרחק <span className="num">{sel.n.dist.toFixed(0)} m</span>. <a href="#/shade" onClick={e => { e.preventDefault(); document.getElementById('shade-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>לחתך ולפירוט השנתי</a></p>}
+          {sel && <p className="small picked"><span className="hnum num">{houseNo(sel.n.id) || '·'}</span><b>{sel.n.name ?? houseText(sel.n.id)}</b>: <b className="bad">{sel.winter.lost.toFixed(1)} שעות</b> נלקחות בחורף, במרחק <span className="num">{sel.n.dist.toFixed(0)} m</span>. <a href="#/shade" onClick={e => { e.preventDefault(); document.getElementById('shade-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>לחתך ולפירוט השנתי</a></p>}
+          {sel && !sel.n.public && <AddressBox id={sel.n.id} />}
           <p className="small">לחיצה על בית במפה <b>ממקדת את השורה שלו בטבלה</b> ובוחרת אותו כ"בית שלי". לחיצה על צבע במקרא מבליטה את הבתים של אותה דרגה במפה ובטבלה.</p>
         </div>
         <div className="stack">
@@ -111,13 +115,13 @@ export default function Shade() {
             <div className="stat"><span className="v">{totalWinter.toFixed(0)}</span><div className="t">שעות בית ביום חורף אחד</div></div>
           </div>
           <div className="card scroll" style={{ padding: 0 }} ref={box}>
-            <p className="sortnow">ממוין לפי <b>{({ num: 'מספר הבית', dist: 'מרחק', winter: '21 בדצמבר', equinox: '21 במרץ', summer: '21 ביוני', from: 'תחילת חלון הצל' })[sort.k]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. מספר הבית זהה בכל הדפים.</p>
+            <p className="sortnow">ממוין לפי <b>{({ num: 'מספר הבית', dist: 'מרחק', winter: '21 בדצמבר', equinox: '21 במרץ', summer: '21 ביוני', from: 'תחילת חלון הצל' })[sort.k]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. הדירוג הוא המקום לפי המיון הזה. הכתובת והמספר במפה זהים בכל הדפים.</p>
             <table className="t">
-              <thead><tr>{th('num', 'בית')}{th('dist', 'מרחק')}{DATES.map(d => th(d.key as Key, d.label))}{th('from', 'חלון הצל בחורף')}</tr></thead>
+              <thead><tr><th title="המקום בטבלה לפי המיון הנוכחי. 1 הוא הראשון במיון">דירוג</th>{th('num', 'בית')}{th('dist', 'מרחק')}{DATES.map(d => th(d.key as Key, d.label))}{th('from', 'חלון הצל בחורף')}</tr></thead>
               <tbody>
-                {rows.map(r => (
+                {rows.map((r, ri) => (
                   <tr key={r.n.id} data-id={r.n.id} className={(sel?.n.id === r.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': heat(r.winter.lost) } as React.CSSProperties} onClick={() => setHome(r.n.id)}>
-                    <td><span className="hnum num">{houseNo(r.n.id) || '·'}</span>{r.n.name ?? sideOf(r.n.c)}</td>
+                    <td className="rank num">{ri + 1}</td><td>{r.n.name ? <><span className="hnum num">·</span>{r.n.name}</> : <HouseName id={r.n.id} fallback={sideOf(r.n.c)} />}</td>
                     <td className="num">{r.n.dist.toFixed(0)} m</td>
                     <td><div className="barcell"><span className="b" style={{ width: (r.winter.lost / max) * 70 }} /><span className="num">{r.winter.lost.toFixed(1)}</span></div></td>
                     <td className="num">{r.equinox.lost.toFixed(1)}</td>
@@ -132,7 +136,7 @@ export default function Shade() {
       </div>
       {sel && target && start && far && (
         <div className="card stack cutcard" id="shade-detail">
-          <div className="row"><h2 className="grow">{sel.n.name ?? `הבית ב${sideOf(sel.n.c)} המתחם`}: <span className="bad">{sel.winter.lost.toFixed(1)} שעות</span> מתוך {sel.winter.sunBefore.toFixed(1)} שעות שמש בחורף</h2><a className="press" href="#/model">לראות במודל</a></div>
+          <div className="row"><h2 className="grow">{sel.n.name ?? houseText(sel.n.id)}: <span className="bad">{sel.winter.lost.toFixed(1)} שעות</span> מתוך {sel.winter.sunBefore.toFixed(1)} שעות שמש בחורף</h2><a className="press" href="#/model">לראות במודל</a></div>
           <div className="golden">
             <div>
               <Section a={start} b={far} scenario={scn} height={250} sunAlt={cutAlt} eye={{ s: s0, z: sel.n.ground + height }} />

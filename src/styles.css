@@ -365,3 +365,11 @@ table.t tr.flash td { animation: rowflash 1.6s ease-out; }
 .hx-nkey { margin: 0 0 8px; }
 .doclinks { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .hx-all .hx-n { margin-inline-start: 8px; }
+.hname { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.hmiss { color: var(--ink3, #8a8a82); font-size: .85em; }
+.addrbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; background: var(--tone-soft); border-radius: 8px; }
+.addrbox label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.addrbox select, .addrbox input { font: inherit; padding: 4px 8px; border: 1px solid #c9c6ba; border-radius: 6px; background: #fff; }
+.addrbox input { width: 5em; }
+.addrbox p { flex-basis: 100%; margin: 0; }
+td.rank { color: var(--ink2); font-size: 12.5px; width: 1%; }

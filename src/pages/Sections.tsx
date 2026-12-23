@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Section from '../ui/Section'
+import { HouseName, AddressBox, houseText } from '../ui/House'
+import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import { adjacent, centroid, sideOf, site, houseNo, type Pt, type Adjacent } from '../lib/site'
 import { useHome } from '../lib/home'
@@ -20,6 +22,7 @@ function lineFor(x: Adjacent): { a: Pt; b: Pt } {
 
 export default function Sections() {
   const [home] = useHome()
+  useAddresses()
   const [scn, setScn] = useState<'appendix' | 'envelope'>('appendix')
   const [extra, setExtra] = useState<string | null>(null)
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'd', dir: 1 })
@@ -89,15 +92,15 @@ export default function Sections() {
           <p className="small">תוכנית בקנה מידה, צפון למעלה. המידות נמדדות בין קווי המתאר של המבנים: הבתים הקיימים לפי מיפוי OpenStreetMap, והבניינים המוצעים לפי תשריט הניקוז 1:500. <b>דיוק: כ-2 מטר.</b> הבתים הדו משפחתיים המוצעים ממוקמים בקירוב, ולכן המרחק אליהם מוצג לפי קו הבניין המחייב של 4 מטר.</p>
         </div>
         <div className="card scroll" style={{ padding: 0 }}>
-          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. מספר הבית זהה בכל הדפים.</p>
+          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. הדירוג הוא המקום לפי המיון הזה. הכתובת והמספר במפה זהים בכל הדפים.</p>
           <table className="t">
-            <thead><tr>{COLS.map(([k, l]) => (
+            <thead><tr><th title="המקום בטבלה לפי המיון הנוכחי. 1 הוא הראשון במיון">דירוג</th>{COLS.map(([k, l]) => (
               <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
                 <button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : 1 }))} title="מיון לפי העמודה">{l}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '▲▼'}</span></button>
               </th>))}<th>חתך</th></tr></thead>
-            <tbody>{rows.map(x => (
+            <tbody>{rows.map((x, ri) => (
               <tr key={x.n.id} className={home?.id === x.n.id ? 'sel' : ''} onClick={() => jump(x.n.id)} title="לשרטוט החתך של הבית">
-                <td><span className="hnum num">{NUM.get(x.n.id)}</span>{sideOf(x.n.c)}</td>
+                <td className="rank num">{ri + 1}</td><td><HouseName id={x.n.id} fallback={sideOf(x.n.c)} /></td>
                 <td className="num">{x.toEdge.toFixed(1)} m</td>
                 <td className="num"><b>{x.d.toFixed(1)} m</b></td>
                 <td>{x.b.kind === 'apt' ? `${x.b.floors} קומות, מגרש ${x.b.plot}` : `דו משפחתי, מגרש ${x.b.plot}`}</td>
@@ -106,11 +109,12 @@ export default function Sections() {
                 <td>{letter(x.n.id) ? <b>{letter(x.n.id)}-{letter(x.n.id)}</b> : <span className="small">הצגה</span>}</td>
               </tr>))}</tbody>
           </table>
+          {home && !home.public && <AddressBox id={home.id} />}
         </div>
       </div>
       {cuts.map((c, i) => (
         <div className="card stack cutcard" key={c.x.n.id} id={'cut-' + c.x.n.id}>
-          <div className="row"><h2 className="grow">חתך {HEB[i]}-{HEB[i]}: <mark>בית {NUM.get(c.x.n.id)}</mark> ב{sideOf(c.x.n.c)} מול {c.x.b.kind === 'apt' ? `בניין של ${c.x.b.floors} קומות` : 'בית דו משפחתי מוצע'}{home?.id === c.x.n.id ? ' · הבית שלי' : ''}</h2><span className="small">המרחק הקצר ביותר <b className="num">{c.x.d.toFixed(1)} m</b></span><a className="press" href="#/sections" onClick={e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>חזרה למפה</a></div>
+          <div className="row"><h2 className="grow">חתך {HEB[i]}-{HEB[i]}: <mark>{houseText(c.x.n.id)}</mark> ב{sideOf(c.x.n.c)} מול {c.x.b.kind === 'apt' ? `בניין של ${c.x.b.floors} קומות` : 'בית דו משפחתי מוצע'}{home?.id === c.x.n.id ? ' · הבית שלי' : ''}</h2><span className="small">המרחק הקצר ביותר <b className="num">{c.x.d.toFixed(1)} m</b></span><a className="press" href="#/sections" onClick={e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>חזרה למפה</a></div>
           <Section a={c.a} b={c.b} scenario={scn} height={260} dims />
           <p className="small">שחור: המרחק מקיר הבית הקיים עד גבול התוכנית. בורדו: המרחק מהגבול עד הבניין המוצע. <b>Δ</b>: כמה גבוה קצה הבנייה המוצעת מעל גג הבית הקיים. מפלסי הגג המוצעים לפי החתכים שבמסמך הסביבתי, גובה הבית הקיים משוער (7.5 מטר).</p>
         </div>
