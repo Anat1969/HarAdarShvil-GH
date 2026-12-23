@@ -12,6 +12,7 @@
     "test": "node tests/e2e.cjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.170.0"

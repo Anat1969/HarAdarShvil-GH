@@ -422,3 +422,5 @@ table.st td, table.st th { padding-inline: 3px; }
 table.st td .in { width: 100%; box-sizing: border-box; }
 table.st td.nw select.in { width: calc(100% - 46px); max-width: none; }
 table.st td.nw .in.no { width: 40px; margin-inline-start: 2px; padding-inline: 0; }
+table.st input[aria-label="טלפון"] { direction: ltr; text-align: right; font-size: 12px; padding-inline: 0; }
+table.st select.in { font-size: 12.5px; }

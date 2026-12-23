@@ -12,10 +12,10 @@
 import { useSyncExternalStore } from 'react'
 import baked from '../data/addresses.json'
 import { site, type Pt } from './site'
-import { saveDoc, loadDoc } from './cloud'
+import { saveDoc, loadDoc, groupKey, resLoad, resSet } from './cloud'
 
-export interface Addr { street?: string; no?: string; family?: string; owner?: string; plot?: string; built?: string; flat?: string; air?: string; note?: string }
-export const RES_FIELDS = ['family', 'owner', 'plot', 'built', 'flat', 'air', 'note'] as const
+export interface Addr { street?: string; no?: string; family?: string; owner?: string; phone?: string; plot?: string; built?: string; flat?: string; air?: string; note?: string }
+export const RES_FIELDS = ['family', 'owner', 'phone', 'plot', 'built', 'flat', 'air', 'note'] as const
 type Book = Record<string, Addr>
 const BAKED = baked as Book
 
@@ -33,9 +33,58 @@ let book: Book = {}
 try { book = JSON.parse(localStorage.getItem('haradar.addr') ?? '{}') } catch { /* ignore */ }
 const subs = new Set<() => void>()
 let timer: ReturnType<typeof setTimeout> | undefined
-const emit = () => { book = { ...book }; subs.forEach(f => f()) }
+/** the shared list: what everyone with the private link typed. It lies over the device's own book. */
+let shared: Book = {}
+const pending: Record<string, Record<string, string>> = {}
+let view: Book = book
+const emit = () => {
+  view = { ...book }
+  for (const id of Object.keys(shared)) view[id] = { ...view[id], ...shared[id] }
+  subs.forEach(f => f())
+}
+const patchInto = (b: Book, id: string, p: Record<string, string>) => {
+  const cur = { ...b[id] } as Record<string, string>
+  for (const [k, v] of Object.entries(p)) { if (v) cur[k] = v; else delete cur[k] }
+  if (Object.keys(cur).length) b[id] = cur; else delete b[id]
+}
+export const isShared = () => !!groupKey()
+let lastSync = 0
+export const sharedSyncedAt = () => lastSync
+function pull() {
+  resLoad<Book>().then(r => {
+    if (!r || typeof r !== 'object') return
+    shared = r; for (const id of Object.keys(pending)) patchInto(shared, id, pending[id])
+    lastSync = Date.now(); emit()
+  }).catch(() => {})
+}
+const flushT: Record<string, ReturnType<typeof setTimeout>> = {}
+/** send what was typed about one house; a failed send is kept and tried again */
+function flush(id: string, wait: number) {
+  clearTimeout(flushT[id])
+  flushT[id] = setTimeout(() => {
+    const send = pending[id]; if (!send) return
+    delete pending[id]
+    resSet(id, send).catch(() => { pending[id] = { ...send, ...pending[id] }; flush(id, 6000) })
+  }, wait)
+}
+if (isShared()) {
+  pull(); setInterval(() => { if (document.visibilityState === 'visible') pull() }, 20000)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull() })
+}
 loadDoc<Book>('addresses').then(r => { if (r && typeof r === 'object' && !Object.keys(book).length) { book = r; emit() } }).catch(() => {})
 export function setAddr(id: string, a: Addr) {
+  if (isShared()) {
+    const p: Record<string, string> = {}
+    for (const [k, v0] of Object.entries(a)) {
+      let v = (v0 ?? '').toString()
+      if (k === 'no' && v === (BAKED[id]?.no ?? '')) v = ''
+      if (k === 'street' && v === (BAKED[id]?.street ?? STREET.get(id))) v = ''
+      p[k] = v
+    }
+    pending[id] = { ...pending[id], ...p }; patchInto(shared, id, p); emit()
+    flush(id, 700)
+    return
+  }
   const cur: Addr = { ...book[id], ...a }
   if (!cur.no || cur.no === BAKED[id]?.no) delete cur.no
   for (const k of RES_FIELDS) if (!cur[k]) delete cur[k]
@@ -44,14 +93,14 @@ export function setAddr(id: string, a: Addr) {
   try { localStorage.setItem('haradar.addr', JSON.stringify(book)) } catch { /* ignore */ }
   emit(); clearTimeout(timer); timer = setTimeout(() => { saveDoc('addresses', book).catch(() => {}) }, 900)
 }
-export function addressOf(id: string, b: Book = book): { street: string; no: string; text: string; known: boolean } {
+export function addressOf(id: string, b: Book = view): { street: string; no: string; text: string; known: boolean } {
   const a = { ...BAKED[id], ...b[id] }
   const street = a.street || STREET.get(id) || '', no = a.no ?? ''
   return { street, no, text: no ? `${street} ${no}` : street, known: !!no }
 }
 /** re-renders the caller whenever an address is typed anywhere on the page */
-export function useAddresses(): Book { return useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => book) }
+export function useAddresses(): Book { return useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => view) }
 /** what the resident typed about a house, beyond its address */
-export const residentOf = (id: string, b: Book = book): Addr => b[id] ?? {}
-export const typedBook = () => book
+export const residentOf = (id: string, b: Book = view): Addr => b[id] ?? {}
+export const typedBook = () => view
 export const typedCount = () => Object.values(book).filter(a => a.no).length

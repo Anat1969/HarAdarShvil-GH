@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import MapCanvas from '../ui/MapCanvas'
-import { focusRow } from '../ui/House'
-import { addressOf, residentOf, setAddr, useAddresses, STREETS, typedBook, type Addr } from '../lib/address'
+import { focusRow, HouseLinks } from '../ui/House'
+import { addressOf, residentOf, setAddr, useAddresses, STREETS, typedBook, isShared, type Addr } from '../lib/address'
+import { groupLink } from '../lib/cloud'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import { useLocal } from '../lib/route'
@@ -19,29 +20,58 @@ const COLOR: Record<string, string> = { 'מבוא הבוסתן': '#7a1f2b', 'נ�
 const colorOf = (street: string) => COLOR[street] ?? '#6b5a2e'
 const num = (s: string) => { const m = /\d+/.exec(s); return m ? +m[0] : 999 }
 const FIELDS: [keyof Addr, string, string][] = [
-  ['family', 'שם המשפחה', 'משפחת'], ['owner', 'שם הבעלים', ''], ['plot', 'שטח מגרש', 'מ"ר'], ['built', 'שטח בנוי', 'מ"ר'], ['flat', 'שטח הדירה', 'מ"ר'], ['air', 'כיווני אוויר', 'מערב, דרום'],
+  ['family', 'שם המשפחה', 'משפחת'], ['owner', 'שם הבעלים', ''], ['phone', 'טלפון', ''], ['plot', 'שטח מגרש', 'מ"ר'], ['built', 'שטח בנוי', 'מ"ר'], ['flat', 'שטח הדירה', 'מ"ר'], ['air', 'כיווני אוויר', 'מערב, דרום'],
 ]
-/** rows pasted from the residents' Excel form: id, street, number, corrected address, family, owner, plot, built, flat, exposures, note */
-function importRows(text: string): number {
+/** the columns of the residents' Excel form, found by their headers; a pasted block with no header row is read in the form's own order */
+const COLS: [keyof Addr | 'fix', string][] = [['street', 'רחוב'], ['no', 'מספר'], ['fix', 'תיקון'], ['family', 'שם המשפחה'], ['owner', 'שם הבעלים'], ['phone', 'טלפון'], ['plot', 'שטח מגרש'], ['built', 'שטח בנוי'], ['flat', 'שטח הדירה'], ['air', 'כיווני'], ['note', 'הערות']]
+function importTable(rows: string[][]): number {
   let done = 0
-  for (const line of text.split(/\r?\n/)) {
-    const c = line.split('\t').map(x => x.trim())
-    const at = c.findIndex(x => /^\d{9}$/.test(x) && ROWS.some(r => r.n.id === x))
-    if (at < 0) continue
-    const [, , fix, family, owner, plot, built, flat, air, note] = c.slice(at + 1)
-    const a: Addr = { family, owner, plot, built, flat, air, note }
+  let map = new Map<string, number>(COLS.map((c, i) => [c[0], i + 1]))
+  for (const row0 of rows) {
+    const c = row0.map(x => (x ?? '').toString().trim())
+    const h = c.findIndex(x => x.startsWith('מזהה'))
+    if (h >= 0) { map = new Map(); COLS.forEach(([k, t]) => { const i = c.findIndex(x => x.startsWith(t)); if (i >= 0) map.set(k, i - h) }); continue }
+    const idAt = c.findIndex(x => /^\d{9}$/.test(x) && ROWS.some(r => r.n.id === x))
+    if (idAt < 0) continue
+    const get = (k: string) => { const i = map.get(k); return i == null ? '' : c[idAt + i] ?? '' }
+    const a: Addr = {}
+    for (const k of ['family', 'owner', 'phone', 'plot', 'built', 'flat', 'air', 'note'] as const) { const v = get(k); if (v) a[k] = v }
+    if (a.phone && /^[1-9]\d{8}$/.test(a.phone)) a.phone = '0' + a.phone
+    const fix = get('fix')
     if (fix) { const st = STREETS.find(s => fix.includes(s)); const no = fix.replace(st ?? '', '').trim(); if (st) a.street = st; if (/\d/.test(no)) a.no = no }
-    if (Object.values(a).some(Boolean)) { setAddr(c[at], Object.fromEntries(Object.entries(a).filter(e => e[1]))); done++ }
+    if (Object.keys(a).length) { setAddr(c[idAt], a); done++ }
   }
   return done
 }
-
+/** read every sheet of an .xlsx file into rows of text (the file is a zip of XML) */
+async function readXlsx(file: File): Promise<string[][]> {
+  const { unzipSync, strFromU8 } = await import('fflate')
+  const z = unzipSync(new Uint8Array(await file.arrayBuffer()))
+  const xml = (n: string) => new DOMParser().parseFromString(strFromU8(z[n]), 'application/xml')
+  const strings = z['xl/sharedStrings.xml'] ? [...xml('xl/sharedStrings.xml').getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent ?? '').join('')) : []
+  const out: string[][] = []
+  for (const name of Object.keys(z).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()) {
+    for (const row of xml(name).getElementsByTagName('row')) {
+      const r: string[] = []
+      for (const c of row.getElementsByTagName('c')) {
+        const ref = c.getAttribute('r') ?? '', letters = ref.replace(/\d/g, '')
+        const col = [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
+        const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent ?? ''
+        r[col < 0 ? r.length : col] = t === 's' ? strings[+v] ?? '' : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent ?? '').join('') : v
+      }
+      out.push(Array.from(r, x => x ?? ''))
+    }
+  }
+  return out
+}
 export default function Streets() {
   const book = useAddresses()
   const [home, setHome] = useHome()
   const [all, setAll] = useLocal<boolean>('haradar.streets.all', false)
   const [copied, setCopied] = useState(false)
-  const [paste, setPaste] = useState(''), [got, setGot] = useState<number | null>(null)
+  const [paste, setPaste] = useState(''), [got, setGot] = useState<number | null>(null), [linked, setLinked] = useState(false)
+  const shared = isShared()
+  const upload = async (f?: File) => { if (!f) return; try { setGot(importTable(await readXlsx(f))) } catch { setGot(-1) } }
   const box = useRef<HTMLDivElement>(null)
   const rows = useMemo(() => ROWS.filter(r => all || r.touch).map(r => ({ ...r, a: addressOf(r.n.id, book), res: residentOf(r.n.id, book) })), [book, all])
   const streets = useMemo(() => [...new Set(rows.map(r => r.a.street))].sort((a, b) => rows.filter(r => r.a.street === b && r.touch).length - rows.filter(r => r.a.street === a && r.touch).length), [rows])
@@ -49,7 +79,7 @@ export default function Streets() {
   const filled = rows.filter(r => r.res.family || r.res.owner).length
   const pick = (id: string) => { if (!shown.has(id)) setAll(true); setHome(id); setTimeout(() => focusRow(box.current, id), 60) }
   const copy = async () => {
-    const head = ['מזהה', 'רחוב', 'מספר', 'תיקון כתובת', ...FIELDS.map(f => f[1]), 'הערה']
+    const head = ['מזהה', 'רחוב', 'מספר', 'תיקון כתובת', ...FIELDS.map(f => f[1]), 'הערות']
     const b = typedBook()
     const lines = ROWS.filter(r => b[r.n.id]).map(r => { const a = addressOf(r.n.id), x = b[r.n.id]; return [r.n.id, a.street, a.no, '', ...FIELDS.map(f => x[f[0]] ?? ''), x.note ?? ''].join('\t') })
     try { await navigator.clipboard.writeText([head.join('\t'), ...lines].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { /* ignore */ }
@@ -66,7 +96,9 @@ export default function Streets() {
           <div className="row">
             <div className="chips"><button className="chip" aria-pressed={!all} onClick={() => setAll(false)}>גובלים בקו הכחול</button><button className="chip" aria-pressed={all} onClick={() => setAll(true)}>כל הבתים עד 45 מטר</button></div>
             <a className="press" href="/docs/residents-form.xlsx" download="טופס-דיירים-רחובות-גובלים.xlsx">טופס אקסל לדיירים</a>
-            <button className="press" onClick={copy}>{copied ? 'הועתק' : 'העתקת מה שמילאתי'}</button>
+            <label className="press" style={{ cursor: 'pointer' }}>העלאת אקסל מלא<input type="file" accept=".xlsx" hidden onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} /></label>
+            <button className="press" onClick={copy}>{copied ? 'הועתק' : 'העתקת הטבלה המלאה'}</button>
+            {got !== null && <span className="small">{got < 0 ? 'הקובץ לא נקרא. צריך קובץ xlsx.' : `הוזנו ${got} שורות.`}</span>}
           </div>
         </div>
         <div className="ws-map">
@@ -91,7 +123,10 @@ export default function Streets() {
             <div className="stat"><span className="v">{ROWS.length}</span><div className="t">בתים עד 45 מטר</div></div>
             <div className="stat"><span className="v">{filled}</span><div className="t">שורות שמולא בהן שם</div></div>
           </div>
-          <p className="small picked"><b>השמות לא מתפרסמים.</b> מה שממלאים כאן נשמר במכשיר הזה ובענן תחת המפתח הפרטי שלו, ואינו חלק מהאתר שאחרים רואים. מה שאפשר לחשב כבר מולא ומסומן.</p>
+          {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
+          {shared
+            ? <p className="small picked"><b>רשימה משותפת, אונליין.</b> כל מה שנכתב כאן נשמר מיד, ונראה לכל מי שפתח את הקישור הפרטי. הרשימה מתעדכנת מעצמה כל 20 שניות. מי שנכנס לאתר בלי הקישור הפרטי לא רואה שמות. <button className="press" onClick={async () => { try { await navigator.clipboard.writeText(groupLink()); setLinked(true); setTimeout(() => setLinked(false), 2500) } catch { /* ignore */ } }}>{linked ? 'הקישור הועתק' : 'העתקת הקישור הפרטי לדיירים'}</button></p>
+            : <p className="small picked"><b>במכשיר הזה בלבד.</b> מה שממלאים כאן נשמר במכשיר ובענן תחת המפתח הפרטי שלו, ואחרים לא רואים אותו. הרשימה המשותפת של הדיירים נפתחת רק מהקישור הפרטי שנשלח אליהם.</p>}
           <div className="stack" ref={box} style={{ gap: 14 }}>
             {streets.map(st => {
               const list = rows.filter(r => r.a.street === st).sort((a, b) => Number(b.touch) - Number(a.touch) || num(a.a.no) - num(b.a.no))
@@ -99,7 +134,7 @@ export default function Streets() {
                 <div key={st} className="card scroll" style={{ padding: 0 }}>
                   <p className="sortnow" style={{ borderInlineStart: `4px solid ${colorOf(st)}` }}><b>{st}</b>: <span className="num">{list.filter(r => r.touch).length}</span> בתים גובלים{all && <>, ועוד <span className="num">{list.filter(r => !r.touch).length}</span> בשורה השנייה</>}. ממוין לפי מספר הבית.</p>
                   <table className="t st">
-                    <colgroup><col style={{ width: '23%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} /><col style={{ width: '8%' }} /><col style={{ width: '8%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} /><col style={{ width: '7%' }} /></colgroup>
+                    <colgroup>{[21, 11, 11, 14, 7, 7, 6, 10, 7, 6].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
                     <thead><tr><th>רחוב ומספר</th>{FIELDS.map(f => <th key={f[0]}>{f[1]}</th>)}<th title="שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי">תכסית, מ"ר</th><th>עד הקו, מ'</th></tr></thead>
                     <tbody>{list.map(r => (
                       <tr key={r.n.id} data-id={r.n.id} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => setHome(r.n.id)}>
@@ -117,10 +152,10 @@ export default function Streets() {
             })}
           </div>
           <details className="card" style={{ padding: '10px 14px' }}>
-            <summary><b>הזנה מהאקסל שחזר מהדיירים</b></summary>
+            <summary><b>הזנה בהדבקה, במקום העלאת קובץ</b></summary>
             <p className="small">מסמנים באקסל את השורות המלאות, כולל העמודה הראשונה (מזהה), מעתיקים ומדביקים כאן. רק תאים מלאים נכנסים, ושום דבר לא נמחק.</p>
             <textarea className="in" style={{ width: '100%', minHeight: 70, border: '1px solid #d9d6cb' }} value={paste} onChange={e => setPaste(e.target.value)} aria-label="הדבקה מהאקסל" />
-            <div className="row"><button className="press" onClick={() => { setGot(importRows(paste)); setPaste('') }}>הזנה לטבלה</button>{got !== null && <span className="small">הוזנו {got} שורות.</span>}</div>
+            <div className="row"><button className="press" onClick={() => { setGot(importTable(paste.split(/\r?\n/).map(l => l.split('\t')))); setPaste('') }}>הזנה לטבלה</button></div>
           </details>
           <p className="small"><b>מה מולא מהאפליקציה:</b> רחוב ומספר <span className="tag reading">מפת המועצה</span>, תכסית הבית לפי OpenStreetMap <span className="tag computed">חישוב</span>, המרחק מהקו הכחול <span className="tag computed">חישוב, דיוק כ-2 מ'</span>, והצד של התוכנית שבו הבית עומד. <b>מה לא ידוע לאפליקציה:</b> שם המשפחה והבעלים, שטח המגרש, השטח הבנוי, שטח הדירה וכיווני האוויר. אלה לא הושלמו בהערכה. תכסית אינה שטח בנוי: היא שטח קו המתאר של הבית במבט מלמעלה.</p>
         </div>
