@@ -100,6 +100,7 @@ export default function Model() {
             <h3>נקודת מבט</h3>
             <div className="chips wrap">{VIEWS.map(v => <button key={v.id} className="chip" aria-pressed={view === v.id} onClick={() => { setView(v.id); sc.current?.setView(v.id) }}>{v.label}</button>)}</div>
             <div className="note"><b>הבית שלי:</b> לחיצה כפולה על בית במודל מסמנת אותו. {home ? <>נבחר <b>{home.public ? home.name : houseText(home.id)}</b>, ב{sideOf(home.c)} המתחם, <span className="num">{home.dist.toFixed(0)}</span> מטר מגבול התוכנית. הכתובת מסומנת מעל הבית.</> : 'עדיין לא נבחר בית.'} "כיתוב" מציג את הכתובות של הבתים הצמודים.</div>
+            <p className="small">מודל נפרד, באותה שיטה: <a href="#/alt">החלופה התכנונית</a>.</p>
             {home && !home.public && <HouseLinks id={home.id} here="model" />}
             <div className="row">
               <button className="press" disabled={!home} onClick={() => { setView('home'); home && sc.current?.viewFrom(home) }}><IcoHome />המבט מהבית שלי</button>

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { site, type Pt } from '../lib/site'
 import { addressOf, useAddresses } from '../lib/address'
+import { altRaw } from '../lib/alt'
+import { drawAlt } from './altDraw'
 
 export interface MapApi { ctx: CanvasRenderingContext2D; X: (x: number) => number; Y: (y: number) => number; s: number; size: number }
-interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[]; onPoint?: (x: number, y: number) => void
+interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope' | 'alt'; altOn?: Record<string, boolean>; altPick?: string | null; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[]; onPoint?: (x: number, y: number) => void
   /** label every private house closer to the plan than this many metres with its house number, and name the streets */
   addr?: number
   /** which of those houses to label (the page's legend filter) */
@@ -11,7 +13,7 @@ interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' 
 const ZC: Record<string, string> = { resC: '#f5a046', resA: '#fae83c', open: '#aad746', road: '#eb5a6e' }
 
 /** North-up plan view of the site drawn from the same data as the 3D model */
-export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [], onPoint, addr = 0, addrFilter }: Props) {
+export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [], onPoint, addr = 0, addrFilter, altOn, altPick = null }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const book = useAddresses()
   const [zoom, setZoom] = useState(false)
@@ -36,11 +38,13 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
       c.strokeStyle = '#dddacd'; c.lineWidth = 6 * s; c.lineCap = 'round'; c.lineJoin = 'round'
       for (const r of site.roads) { c.beginPath(); r.p.forEach((q, i) => (i ? c.lineTo(X(q[0]), Y(q[1])) : c.moveTo(X(q[0]), Y(q[1])))); c.stroke() }
       const P = (p: Pt[]) => { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), Y(q[1])) : c.moveTo(X(q[0]), Y(q[1])))); c.closePath() }
-      if (scenario !== 'existing' && zones) for (const z of site.zones) { c.globalAlpha = 0.5; c.fillStyle = ZC[z.kind]; P(z.p); c.fill(); c.globalAlpha = 1 }
+      // the alternative layout is drawn from its own data; the zones and buildings of the deposited plan stay out of it
+      if (scenario === 'alt') drawAlt(c, X, Y, s, altOn ?? { homes: true, road: true, paths: true, community: true, tennis: true, park: true }, true, altPick)
+      if (scenario !== 'existing' && scenario !== 'alt' && zones) for (const z of site.zones) { c.globalAlpha = 0.5; c.fillStyle = ZC[z.kind]; P(z.p); c.fill(); c.globalAlpha = 1 }
       for (const n of site.neighbours) { c.fillStyle = n.id === home ? '#7a1f2b' : n.public ? '#b9b6aa' : '#8f8c82'; P(n.p); c.fill() }
       if (scenario === 'appendix') for (const bl of site.buildings) { c.fillStyle = bl.kind === 'apt' ? '#33332f' : '#6d6a60'; P(bl.p); c.fill() }
       if (scenario === 'envelope') { for (const e of site.envelopes) { c.fillStyle = 'rgba(122,31,43,.75)'; P(e.p); c.fill() } for (const bl of site.buildings) if (bl.kind === 'house') { c.fillStyle = '#6d6a60'; P(bl.p); c.fill() } }
-      c.strokeStyle = '#1c6fd6'; c.lineWidth = 2.5; c.setLineDash(scenario === 'existing' ? [8, 6] : []); P(site.boundary); c.stroke(); c.setLineDash([])
+      c.strokeStyle = '#1c6fd6'; c.lineWidth = 2.5; c.setLineDash(scenario === 'existing' ? [8, 6] : []); P(scenario === 'alt' ? altRaw.boundary : site.boundary); c.stroke(); c.setLineDash([])
       // north arrow
       c.fillStyle = '#33332f'; c.beginPath(); c.moveTo(size - 30, 18); c.lineTo(size - 22, 42); c.lineTo(size - 30, 36); c.lineTo(size - 38, 42); c.closePath(); c.fill()
       // street names, once per street, along its longest stretch inside the view
@@ -104,7 +108,7 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
     void poly
     return () => { cancelAnimationFrame(raf); cv.removeEventListener('click', click) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [half, cx, cy, scenario, animate, home, zones, addr, book, ...deps])
+  }, [half, cx, cy, scenario, animate, home, zones, addr, book, altOn, altPick, ...deps])
   // on a narrow screen the plan can be enlarged and dragged, so the house numbers are readable
   return (
     <div className={'mapbox' + (zoom ? ' zoom' : '')}>
