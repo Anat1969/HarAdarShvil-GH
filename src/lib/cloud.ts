@@ -33,3 +33,18 @@ async function subKey(name: string): Promise<string> {
 }
 export const saveDoc = async (name: string, data: unknown) => rpc<string>('haradar_save', { p_key: await subKey(name), p_data: data })
 export const loadDoc = async <T,>(name: string) => rpc<T | null>('haradar_load', { p_key: await subKey(name) })
+
+/* ---- the shared list of the residents of the bordering streets ----
+ * A private link (#/streets?g=<key>) carries a group key. Whoever opens it reads and writes one shared list, kept in the cloud under a hash of the key.
+ * The key is never in the bundle or the repo: it is taken from the link, remembered on the device, and removed from the address bar. */
+let group = ''
+try {
+  const m = /[?&]g=([0-9a-f]{32,128})/.exec(location.hash)
+  if (m) { localStorage.setItem('haradar.group', m[1]); history.replaceState(null, '', location.pathname + location.search + location.hash.replace(/\?.*$/, '')) }
+  group = localStorage.getItem('haradar.group') ?? ''
+  if (!/^[0-9a-f]{32,128}$/.test(group)) group = ''
+} catch { /* ignore */ }
+export const groupKey = () => group
+export const groupLink = () => `${location.origin}/#/streets?g=${group}`
+export const resLoad = <T,>() => rpc<T>('haradar_res_load', { p_key: group })
+export const resSet = (house: string, patch: Record<string, string>) => rpc<string>('haradar_res_set', { p_key: group, p_house: house, p_patch: patch })
