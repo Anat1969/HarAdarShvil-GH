@@ -55,6 +55,11 @@ const planArea = area(altRaw.boundary)
 const roadArea = altRaw.road.reduce((s, r) => s + area(r), 0)
 const minD = altAdjacent[0]
 
+/** The traffic of the alternative: the same method and the same default assumptions as the traffic page (src/lib/traffic.ts), applied to the 64 units of the alternative.
+ *  Every figure is an ASSUMPTION: the alternative has no traffic appendix. The key names and units match what a later comparison will need. */
+const TR_IN = { hh: 64, cars: 1.8, daily: 7, share: 0.4, rate: 0.6 }
+export const ALT_TRAFFIC = { ...TR_IN, owned: Math.round(TR_IN.hh * TR_IN.cars), dayTrips: Math.round(TR_IN.hh * TR_IN.daily), rushCars: Math.round(Math.round(TR_IN.hh * TR_IN.cars) * TR_IN.share), eveTrips: Math.round(TR_IN.hh * TR_IN.rate) }
+const TR = 'אותן הנחות ואותה שיטה של דף התנועה. אין נספח תנועה לחלופה'
 export const ALT_METRICS: Metric[] = [
   { key: 'area.plan', group: 'שטח וייעודים', label: 'שטח התכנית', value: 19.3, unit: 'דונם', level: 'fact', source: S1 },
   { key: 'area.plan.measured', group: 'שטח וייעודים', label: 'שטח התכנית לפי קו הגבול שבשרטוט', value: Math.round(planArea), unit: 'מ"ר', level: 'computed', source: DRAW },
@@ -92,7 +97,11 @@ export const ALT_METRICS: Metric[] = [
   { key: 'path.width', group: 'דרכים, חניה ונגישות', label: 'רוחב שביל בתוך מקבץ', value: 1.6, unit: 'מ\'', level: 'fact', source: S2 },
   { key: 'gap.in.cluster', group: 'דרכים, חניה ונגישות', label: 'מרווח בין מבנים במקבץ', value: 3.6, unit: 'מ\'', text: '3.60 מ\' בכיוון אחד, 4.00 מ\' בכיוון השני', level: 'fact', source: S2 },
   { key: 'road.width', group: 'דרכים, חניה ונגישות', label: 'רוחב הרחוב וזכות הדרך', value: null, unit: 'מ\'', level: 'missing', source: 'לא נכתב בגיליונות' },
-  { key: 'traffic', group: 'דרכים, חניה ונגישות', label: 'נספח תנועה או אומדן נסיעות', value: null, unit: 'נסיעות ביממה', level: 'missing', source: 'אין בחומרי החלופה' },
+  { key: 'traffic.appendix', group: 'דרכים, חניה ונגישות', label: 'נספח תנועה', value: null, unit: 'מסמך', level: 'missing', source: 'אין בחומרי החלופה. האומדן שבקבוצה "תנועה" מחושב מהנחות, ואינו מחליף נספח' },
+  { key: 'traffic.cars', group: 'תנועה: אומדן מהנחות', label: 'מכוניות של הדיירים', value: ALT_TRAFFIC.owned, unit: 'מכוניות', text: `${ALT_TRAFFIC.hh} יחידות × ${ALT_TRAFFIC.cars} מכוניות ליחידה`, level: 'assumed', source: TR },
+  { key: 'traffic.daily', group: 'תנועה: אומדן מהנחות', label: 'נסיעות ביממה, יציאות וכניסות יחד', value: ALT_TRAFFIC.dayTrips, unit: 'נסיעות ביממה', text: `${ALT_TRAFFIC.hh} יחידות × ${ALT_TRAFFIC.daily} נסיעות ליחידה`, level: 'assumed', source: TR },
+  { key: 'traffic.rush', group: 'תנועה: אומדן מהנחות', label: 'מכוניות שיוצאות ב-07:30 עד 08:00', value: ALT_TRAFFIC.rushCars, unit: 'מכוניות בחצי שעה', text: `${Math.round(ALT_TRAFFIC.share * 100)}% מהמכוניות, דרך הכניסה הדרומית היחידה`, level: 'assumed', source: TR },
+  { key: 'traffic.evening', group: 'תנועה: אומדן מהנחות', label: 'נסיעות בשעת שיא הערב, 17:00 עד 18:00', value: ALT_TRAFFIC.eveTrips, unit: 'נסיעות בשעה', text: `${ALT_TRAFFIC.hh} יחידות × ${ALT_TRAFFIC.rate} נסיעות ליחידה`, level: 'assumed', source: TR },
 
   { key: 'tennis.court', group: 'שימושים ציבוריים', label: 'תחום המשחק של מגרש הטניס', value: 260.8, unit: 'מ"ר', text: '23.77 × 10.97 מ\'', level: 'fact', source: S3 },
   { key: 'tennis.edge', group: 'שימושים ציבוריים', label: 'מרחק מגרש הטניס מגבול התכנית, בנקודה הצרה', value: 0.52, unit: 'מ\'', level: 'fact', source: S3 + ' ("כ-0.52 מ\'")' },
