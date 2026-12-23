@@ -113,8 +113,22 @@ function pull() {
     if (!r || typeof r !== 'object') return
     shared = r; for (const id of Object.keys(pending)) patchInto(shared, id, pending[id])
     lastSync = Date.now(); emit()
+    // what was typed on this device before it joined the list is added to it once, and never over what someone else wrote
+    if (!localStorage.getItem('haradar.group.merged')) {
+      try { localStorage.setItem('haradar.group.merged', '1') } catch { /* ignore */ }
+      for (const id of Object.keys(book)) {
+        const p: Record<string, string> = {}
+        for (const [k, v] of Object.entries(book[id])) if (v && !(shared[id] as Record<string, string> | undefined)?.[k]) p[k] = String(v)
+        if (Object.keys(p).length) { pending[id] = { ...pending[id], ...p }; patchInto(shared, id, p); flush(id, 300) }
+      }
+      emit()
+    }
   }).catch(() => {})
 }
+/** read the shared list now, without waiting for the next round */
+export const refreshShared = () => { if (isShared()) pull() }
+/** how many addresses of the shared list hold something that a person typed */
+export const sharedCount = () => Object.values(shared).filter(a => RES_FIELDS.some(k => a[k])).length
 const flushT: Record<string, ReturnType<typeof setTimeout>> = {}
 /** send what was typed about one house; a failed send is kept and tried again */
 function flush(id: string, wait: number) {

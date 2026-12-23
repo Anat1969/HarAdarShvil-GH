@@ -45,6 +45,12 @@ try {
   if (!/^[0-9a-f]{32,128}$/.test(group)) group = ''
 } catch { /* ignore */ }
 export const groupKey = () => group
+/** connect this device to the shared list: takes the private link, or the key itself, as it was pasted. False when there is no key in the text. */
+export function joinGroup(text: string): boolean {
+  const m = /(?:[?&]g=|^)\s*([0-9a-f]{32,128})\s*$/.exec(text.trim())
+  if (!m) return false
+  localStorage.setItem('haradar.group', m[1]); location.reload(); return true
+}
 export const groupLink = () => `${location.origin}/#/streets?g=${group}`
 export const resLoad = <T,>() => rpc<T>('haradar_res_load', { p_key: group })
 export const resSet = (house: string, patch: Record<string, string>) => rpc<string>('haradar_res_set', { p_key: group, p_house: house, p_patch: patch })
