@@ -2,7 +2,7 @@
 // Run: npm run build && npx vite preview --port 4173 & node tests/e2e.cjs
 const { chromium } = require('playwright')
 const BASE = process.env.BASE || 'http://localhost:4173/'
-const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'], ['shade', 'מאבדים שעה'], ['wind', 'רוח'], ['traffic', 'נסיעות'], ['facilities', 'מתקנים הנדסיים'], ['alt', '64 יחידות דיור'], ['horaot', 'כסדרן במסמך'], ['objection', 'נימוקים'], ['reply', 'נקודה מול נקודה'], ['sources', 'רמות ידע'], ['model', 'מה רואים']]
+const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'], ['shade', 'מאבדים שעה'], ['wind', 'רוח'], ['traffic', 'נסיעות'], ['facilities', 'מתקנים הנדסיים'], ['alt', '64 יחידות דיור'], ['streets', 'גובלים בקו הכחול'], ['horaot', 'כסדרן במסמך'], ['objection', 'נימוקים'], ['reply', 'נקודה מול נקודה'], ['sources', 'רמות ידע'], ['model', 'מה רואים']]
 ;(async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   let fail = 0

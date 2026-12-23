@@ -72,7 +72,7 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
     /** the house numbers: the same address as in the tables */
     const numbers = () => {
       if (!addr) return
-      ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 11.5px Chivo'
+      ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.font = '600 11.5px Chivo'
       for (const n of site.neighbours) {
         if (n.public || n.dist >= addr || (filt.current && !filt.current(n.id))) continue
         const a = addressOf(n.id), t = a.known ? a.no : '?', mine = n.id === home
