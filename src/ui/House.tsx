@@ -29,7 +29,7 @@ export function AddressBox({ id }: { id: string }) {
       <label>מספר הבית<input inputMode="numeric" size={4} value={a.no} placeholder="?" onChange={e => setAddr(id, { no: e.target.value.trim().slice(0, 6) })} /></label>
       {typedCount() > 0 && <button className="press" onClick={copy}><IcoCopy />העתקת הכתובות שמילאתי</button>}
       <span className="saved">{msg}</span>
-      <p className="small">שם הרחוב נגזר מהרחוב הקרוב במפה (<span className="tag reading">פרשנות</span>), ואפשר לתקן. <b>מספרי בתים אינם קיימים במפה הפתוחה</b>, ולכן הם לא מנוחשים: מה שמוזן כאן נשמר במכשיר ובענן, ומופיע בכל הדפים.</p>
+      <p className="small">שם הרחוב נגזר מהרחוב הקרוב במפה (<span className="tag reading">פרשנות</span>), ואפשר לתקן. <b>מספר הבית נלקח מגוגל מפות</b>, רק כשהנקודה של הכתובת נופלת בתוך קו המתאר של הבית או צמוד אליו (<span className="tag reading">פרשנות</span>). בית שאין לו התאמה כזו מוצג בלי מספר, ואפשר להזין או לתקן כאן. התיקון נשמר במכשיר ובענן ומופיע בכל הדפים.</p>
     </div>
   )
 }

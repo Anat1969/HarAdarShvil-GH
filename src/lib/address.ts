@@ -1,7 +1,9 @@
 /** The address of an existing house: street and house number.
  *  The street is the nearest named street on the map (OpenStreetMap), so it is a READING: a corner house may belong to the other street.
- *  House numbers are in no open source we could reach (OpenStreetMap has none for Har Adar), so they are never guessed:
- *  a number comes only from src/data/addresses.json (checked numbers) or from what the resident typed on this device. */
+ *  House numbers: src/data/addresses.json holds the numbers that Google Maps places inside a house footprint, or within 7 m of it when no other house is near (searched 23.12.2026,
+ *  street by street; a number whose point fell outside a footprint, or on a point shared by several numbers, was dropped as an
+ *  interpolation). Two numbers on one footprint are a two-family house ("18-20"). This is a READING, and the resident can correct it.
+ *  A house with no such match shows no number: numbers are never guessed. */
 import { useSyncExternalStore } from 'react'
 import baked from '../data/addresses.json'
 import { site, type Pt } from './site'
