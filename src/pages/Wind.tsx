@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadClimate, solveFlow, sampleFlow, flowStats, houseWind, FLOW_CELL, prevailing, strongSector, SPEED_BINS, SEASONS, DIR16, FLOW_HALF, type Climate, type Rose, type Flow } from '../lib/wind'
 import type { Scenario } from '../lib/shadow'
+import { HouseName, AddressBox, houseText } from '../ui/House'
+import { useAddresses } from '../lib/address'
 import MapCanvas from '../ui/MapCanvas'
 import { MONTHS } from '../lib/sun'
 import { adjacent, houseNo, sideOf, type Adjacent } from '../lib/site'
@@ -46,6 +48,7 @@ const pts = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(0)
 
 export default function Wind() {
   const [home, setHome] = useHome()
+  useAddresses()
   const [band, setBand] = useState<number | null>(null)
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'diff', dir: -1 })
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null)
@@ -158,15 +161,15 @@ export default function Wind() {
       </div>
       <div className="golden">
         <div className="card scroll" style={{ padding: 0 }} ref={box}>
-          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. רוח מ{DIR16[dir]}. מספר הבית זהה בכל הדפים. <span className="tag assumed">המחשה</span></p>
+          <p className="sortnow">ממוין לפי <b>{COLS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}. רוח מ{DIR16[dir]}. הדירוג הוא המקום לפי המיון הזה. <span className="tag assumed">המחשה</span></p>
           <table className="t">
-            <thead><tr>{COLS.map(([k, l]) => (
+            <thead><tr><th title="המקום בטבלה לפי המיון הנוכחי. 1 הוא הראשון במיון">דירוג</th>{COLS.map(([k, l]) => (
               <th key={k} aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
                 <button className="sortbtn" onClick={() => setSort(v => ({ k, dir: v.k === k ? (v.dir > 0 ? -1 : 1) : k === 'num' || k === 'd' ? 1 : -1 }))} title="מיון לפי העמודה">{l}<span className="arr" data-on={sort.k === k}>{sort.k === k ? (sort.dir > 0 ? '▲' : '▼') : '▲▼'}</span></button>
               </th>))}</tr></thead>
-            <tbody>{rows.map(r => (
+            <tbody>{rows.map((r, ri) => (
               <tr key={r.x.n.id} data-id={r.x.n.id} className={(home?.id === r.x.n.id ? 'sel' : '') + (band != null ? (inBand(r) ? ' inband' : ' dim') : '')} style={{ '--band': band != null ? BANDS[band][0] : 'transparent' } as React.CSSProperties} onClick={() => setHome(r.x.n.id)}>
-                <td><span className="hnum num">{houseNo(r.x.n.id)}</span>{sideOf(r.x.n.c)}</td>
+                <td className="rank num">{ri + 1}</td><td><HouseName id={r.x.n.id} fallback={sideOf(r.x.n.c)} /></td>
                 <td className="num">{r.x.d.toFixed(1)} m</td>
                 <td className="num">{r.x.rise.toFixed(1)} m</td>
                 <td className="num">{x(r.before)}</td>
@@ -175,6 +178,7 @@ export default function Wind() {
                 <td className="num">{x(r.top)}</td>
               </tr>))}</tbody>
           </table>
+          {home && adjacent.some(x => x.n.id === home.id) && <AddressBox id={home.id} />}
         </div>
         <div className="card stack">
           <h2>איך חושבה הרוח, ועל מה החישוב נשען</h2>
