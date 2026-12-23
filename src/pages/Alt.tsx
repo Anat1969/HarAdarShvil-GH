@@ -103,7 +103,7 @@ export default function Alt() {
           <p className="lead">זו החלופה "לב היישוב", <b>מהדורה 05 מיום 23.12.2026</b>, לאותו שטח של תוכנית 214-3-30. הדף מציג <b>אותה בלבד</b>: הנתונים, התוכנית, המודל והחישובים שלה נפרדים מאלה של התוכנית המופקדת, ואין כאן השוואה ביניהן. הגיליונות מגדירים אותה <b>תכנון ראשוני</b>, שמידותיו משוערות.</p>
           <div className="row">
             <div className="chips"><button className="chip" aria-pressed={view === 'plan'} onClick={() => setView('plan')}>תוכנית</button><button className="chip" aria-pressed={view === 'model'} onClick={() => setView('model')}>מודל תלת ממדי</button><button className="chip" aria-pressed={view === 'wind'} onClick={() => setView('wind')}>רוח</button></div>
-            <span className="small hlinks">התוכנית המופקדת: <a href="#/model">מודל</a><a href="#/sections">חתכים</a><a href="#/shade">צל</a></span>
+            <span className="small hlinks"><a href="#/compare">השוואה מול התוכנית המופקדת</a> התוכנית המופקדת: <a href="#/model">מודל</a><a href="#/sections">חתכים</a><a href="#/shade">צל</a></span>
           </div>
         </div>
         <div className="ws-map">

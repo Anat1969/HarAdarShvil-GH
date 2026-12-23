@@ -1,7 +1,7 @@
 import { lazy, Suspense, createElement, useEffect } from 'react'
 import { useRoute } from './lib/route'
 import { useProximity } from './lib/proximity'
-import { IcoOpen, IcoHome, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoAlt, IcoReply, IcoLaw } from './icons'
+import { IcoOpen, IcoHome, IcoCompare, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoAlt, IcoReply, IcoLaw } from './icons'
 import Cover from './pages/Cover'
 import Open from './pages/Open'
 import Shade from './pages/Shade'
@@ -15,6 +15,7 @@ import Reply from './pages/Reply'
 import Horaot from './pages/Horaot'
 import Alt from './pages/Alt'
 import Streets from './pages/Streets'
+import Compare from './pages/Compare'
 
 const Model = lazy(() => import('./pages/Model'))
 declare const __SHA__: string
@@ -29,6 +30,7 @@ const NAV = [
   { href: '/traffic', label: 'תנועה', icon: <IcoCar /> },
   { href: '/facilities', label: 'מתקנים', icon: <IcoCut /> },
   { href: '/alt', label: 'חלופה תכנונית', icon: <IcoAlt /> },
+  { href: '/compare', label: 'השוואה', icon: <IcoCompare /> },
   { href: '/horaot', label: 'הוראות התב"ע', icon: <IcoLaw /> },
   { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
   { href: '/reply', label: 'מענה', icon: <IcoReply /> },
@@ -57,6 +59,7 @@ export default function App() {
       {path === '/sections' && <Sections />}
       {path === '/alt' && <Alt />}
       {path === '/streets' && <Streets />}
+      {path === '/compare' && <Compare />}
       {path === '/shade' && <Shade />}
       {path === '/wind' && <Wind />}
       {path === '/traffic' && <Traffic />}
