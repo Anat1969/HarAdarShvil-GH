@@ -6,11 +6,14 @@ import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBo
 import { groupLink } from '../lib/cloud'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
+import baked from '../data/addresses.json'
 import { useLocal } from '../lib/route'
 
 const area = (p: Pt[]) => Math.abs(p.reduce((s, q, i) => s + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2
 /** a house is in the first row when nothing stands between it and the blue line: no other house comes within 5 m of the shortest line from its outline to the boundary */
-const NEAR = site.neighbours.filter(n => !n.public && n.dist < 45)
+/* every house of מבוא הבוסתן is listed, also the even side across the road, which is farther than 45 m: the street as a whole borders the plan */
+const WHOLE = 'מבוא הבוסתן'
+const NEAR = site.neighbours.filter(n => !n.public && (n.dist < 45 || (baked as Record<string, { street?: string }>)[n.id]?.street === WHOLE))
 interface Row { n: Neighbour; edge: number; foot: number; touch: boolean }
 const ROWS: Row[] = NEAR.map(n => {
   const k = polyDist(n.p, site.boundary)
@@ -68,7 +71,7 @@ async function readXlsx(file: File): Promise<string[][]> {
 export default function Streets() {
   const book = useAddresses()
   const [home, setHome] = useHome()
-  const [all, setAll] = useLocal<boolean>('haradar.streets.all', false)
+  const [all, setAll] = useLocal<boolean>('haradar.streets.all2', true)
   const [copied, setCopied] = useState(false)
   const [paste, setPaste] = useState(''), [got, setGot] = useState<number | null>(null), [linked, setLinked] = useState(false)
   const shared = isShared()
@@ -96,7 +99,7 @@ export default function Streets() {
           </div>
           <p className="lead">הכתובות לפי <b>מפת היישוב של המועצה</b>. מה שהאפליקציה יודעת כבר מולא: כתובת, מרחק מהקו הכחול ותכסית הבית. את <b>שם המשפחה, הבעלים, השטחים וכיווני האוויר</b> ממלאים כאן או בטופס האקסל, ואפשר גם לתקן כתובת.</p>
           <div className="row">
-            <div className="chips"><button className="chip" aria-pressed={!all} onClick={() => setAll(false)}>גובלים בקו הכחול</button><button className="chip" aria-pressed={all} onClick={() => setAll(true)}>כל הבתים עד 45 מטר</button></div>
+            <div className="chips"><button className="chip" aria-pressed={!all} onClick={() => setAll(false)}>גובלים בקו הכחול</button><button className="chip" aria-pressed={all} onClick={() => setAll(true)}>כל הבתים, כולל הצד הזוגי</button></div>
             <a className="press primary" href="/docs/residents-form.xlsx" download="טופס-דיירים-רחובות-גובלים.xlsx" title="קובץ אקסל עם כל הכתובות, למילוי על ידי הדיירים: משפחה, בעלים, טלפון, שטחים וכיווני אוויר"><IcoDown />הורדת האקסל לדיירים</a>
             <label className="press" style={{ cursor: 'pointer' }}>העלאת אקסל מלא<input type="file" accept=".xlsx" hidden onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} /></label>
             <button className="press" onClick={copy}>{copied ? 'הועתק' : 'העתקת הטבלה המלאה'}</button>
@@ -117,12 +120,12 @@ export default function Streets() {
             {Object.entries(COLOR).map(([s, c]) => <span key={s}><i style={{ background: c }} />{s}</span>)}
             <span><i style={{ background: '#6b5a2e' }} />רחוב אחר</span><span><i style={{ background: '#1c6fd6' }} />הקו הכחול: גבול התוכנית</span><span><i style={{ background: '#8f8c82' }} />בתים רחוקים יותר</span>
           </div>
-          <p className="small">צבע מלא: בית בשורה הראשונה, ששום בית אחר לא עומד בינו לבין הקו הכחול. צבע חלש: שורה שנייה, עד 45 מטר. המספר על הבית הוא מספר הבית. לחיצה על בית בוחרת את השורה שלו. <span className="tag reading">פרשנות</span> ההתאמה בין מספר לבית נעשתה לפי מפת המועצה, בדיוק של כ-8 מטר. בית דו משפחתי מסומן בקו של הקיר המשותף, ולכל אחת משתי הכתובות שלו יש תווית ושורה משלה. הקיר עובר לאורך הבניין. איזה צד שייך לאיזה מספר נקבע לפי כיוון עליית המספרים ברחוב. מבוא הבוסתן 2 מופיע במפת המועצה, אבל אין לו בית במיפוי ולכן אין לו שורה.</p>
+          <p className="small">צבע מלא: בית בשורה הראשונה, ששום בית אחר לא עומד בינו לבין הקו הכחול. צבע חלש: שורה שנייה עד 45 מטר, וכל שאר בתי מבוא הבוסתן, כולל המספרים הזוגיים שמעבר לכביש. המספר על הבית הוא מספר הבית. לחיצה על בית בוחרת את השורה שלו. <span className="tag reading">פרשנות</span> ההתאמה בין מספר לבית נעשתה לפי מפת המועצה, בדיוק של כ-8 מטר. בית דו משפחתי מסומן בקו של הקיר המשותף, ולכל אחת משתי הכתובות שלו יש תווית ושורה משלה. הקיר עובר לאורך הבניין. איזה צד שייך לאיזה מספר נקבע לפי כיוון עליית המספרים ברחוב. מבוא הבוסתן 2 מופיע במפת המועצה, אבל אין לו בית במיפוי ולכן אין לו שורה.</p>
         </div>
         <div className="ws-side">
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{ROWS.filter(r => r.touch).length}</span><div className="t">בתים גובלים בקו הכחול</div></div>
-            <div className="stat"><span className="v">{ROWS.flatMap(r => unitsOf(r.n.id, book)).length}</span><div className="t">כתובות ב-{ROWS.length} בניינים, עד 45 מטר</div></div>
+            <div className="stat"><span className="v">{ROWS.flatMap(r => unitsOf(r.n.id, book)).length}</span><div className="t">כתובות ב-{ROWS.length} בניינים: עד 45 מטר, וכל מבוא הבוסתן</div></div>
             <div className="stat"><span className="v">{filled}</span><div className="t">שורות שמולא בהן שם</div></div>
           </div>
           {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
@@ -134,7 +137,7 @@ export default function Streets() {
               const list = rows.filter(r => r.a.street === st).sort((a, b) => Number(b.touch) - Number(a.touch) || num(a.a.no) - num(b.a.no))
               return (
                 <div key={st} className="card scroll" style={{ padding: 0 }}>
-                  <p className="sortnow" style={{ borderInlineStart: `4px solid ${colorOf(st)}` }}><b>{st}</b>: <span className="num">{list.filter(r => r.touch).length}</span> כתובות גובלות{all && <>, ועוד <span className="num">{list.filter(r => !r.touch).length}</span> בשורה השנייה</>}. שורה לכל כתובת, ממוין לפי מספר הבית.</p>
+                  <p className="sortnow" style={{ borderInlineStart: `4px solid ${colorOf(st)}` }}><b>{st}</b>: <span className="num">{list.filter(r => r.touch).length}</span> כתובות גובלות{all && <>, ועוד <span className="num">{list.filter(r => !r.touch).length}</span> מעבר לשורה הראשונה</>}. שורה לכל כתובת, ממוין לפי מספר הבית.</p>
                   <table className="t st">
                     <colgroup>{[21, 11, 11, 14, 7, 7, 6, 10, 7, 6].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
                     <thead><tr><th>רחוב ומספר</th>{FIELDS.map(f => <th key={f[0]}>{f[1]}</th>)}<th title="שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי">תכסית, מ"ר</th><th>עד הקו, מ'</th></tr></thead>
