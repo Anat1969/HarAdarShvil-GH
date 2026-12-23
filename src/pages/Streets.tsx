@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { IcoDown } from '../icons'
 import MapCanvas from '../ui/MapCanvas'
 import { focusRow, HouseLinks } from '../ui/House'
 import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, type Addr } from '../lib/address'
@@ -96,7 +97,7 @@ export default function Streets() {
           <p className="lead">הכתובות לפי <b>מפת היישוב של המועצה</b>. מה שהאפליקציה יודעת כבר מולא: כתובת, מרחק מהקו הכחול ותכסית הבית. את <b>שם המשפחה, הבעלים, השטחים וכיווני האוויר</b> ממלאים כאן או בטופס האקסל, ואפשר גם לתקן כתובת.</p>
           <div className="row">
             <div className="chips"><button className="chip" aria-pressed={!all} onClick={() => setAll(false)}>גובלים בקו הכחול</button><button className="chip" aria-pressed={all} onClick={() => setAll(true)}>כל הבתים עד 45 מטר</button></div>
-            <a className="press" href="/docs/residents-form.xlsx" download="טופס-דיירים-רחובות-גובלים.xlsx">טופס אקסל לדיירים</a>
+            <a className="press primary" href="/docs/residents-form.xlsx" download="טופס-דיירים-רחובות-גובלים.xlsx" title="קובץ אקסל עם כל הכתובות, למילוי על ידי הדיירים: משפחה, בעלים, טלפון, שטחים וכיווני אוויר"><IcoDown />הורדת האקסל לדיירים</a>
             <label className="press" style={{ cursor: 'pointer' }}>העלאת אקסל מלא<input type="file" accept=".xlsx" hidden onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} /></label>
             <button className="press" onClick={copy}>{copied ? 'הועתק' : 'העתקת הטבלה המלאה'}</button>
             {got !== null && <span className="small">{got < 0 ? 'הקובץ לא נקרא. צריך קובץ xlsx.' : `הוזנו ${got} שורות.`}</span>}
@@ -116,7 +117,7 @@ export default function Streets() {
             {Object.entries(COLOR).map(([s, c]) => <span key={s}><i style={{ background: c }} />{s}</span>)}
             <span><i style={{ background: '#6b5a2e' }} />רחוב אחר</span><span><i style={{ background: '#1c6fd6' }} />הקו הכחול: גבול התוכנית</span><span><i style={{ background: '#8f8c82' }} />בתים רחוקים יותר</span>
           </div>
-          <p className="small">צבע מלא: בית בשורה הראשונה, ששום בית אחר לא עומד בינו לבין הקו הכחול. צבע חלש: שורה שנייה, עד 45 מטר. המספר על הבית הוא מספר הבית. לחיצה על בית בוחרת את השורה שלו. <span className="tag reading">פרשנות</span> ההתאמה בין מספר לבית נעשתה לפי מפת המועצה, בדיוק של כ-8 מטר. בית דו משפחתי מסומן בקו של הקיר המשותף, ולכל אחת משתי הכתובות שלו יש תווית ושורה משלה. איזה חצי שייך לאיזה מספר נקבע לפי כיוון עליית המספרים ברחוב. מבוא הבוסתן 2 מופיע במפת המועצה, אבל אין לו בית במיפוי ולכן אין לו שורה.</p>
+          <p className="small">צבע מלא: בית בשורה הראשונה, ששום בית אחר לא עומד בינו לבין הקו הכחול. צבע חלש: שורה שנייה, עד 45 מטר. המספר על הבית הוא מספר הבית. לחיצה על בית בוחרת את השורה שלו. <span className="tag reading">פרשנות</span> ההתאמה בין מספר לבית נעשתה לפי מפת המועצה, בדיוק של כ-8 מטר. בית דו משפחתי מסומן בקו של הקיר המשותף, ולכל אחת משתי הכתובות שלו יש תווית ושורה משלה. הקיר עובר לאורך הבניין. איזה צד שייך לאיזה מספר נקבע לפי כיוון עליית המספרים ברחוב. מבוא הבוסתן 2 מופיע במפת המועצה, אבל אין לו בית במיפוי ולכן אין לו שורה.</p>
         </div>
         <div className="ws-side">
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
