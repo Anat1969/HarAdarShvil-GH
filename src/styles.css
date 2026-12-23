@@ -406,3 +406,7 @@ td.rank { color: var(--ink2); font-size: 12.5px; width: 1%; }
 .lg .hx-n::before { content: '· '; }
 .ws-side table.t th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
 .ws-side table.t th .sortbtn { white-space: normal; }
+/* the page of the alternative layout */
+.alt3d { position: relative; aspect-ratio: 1; background: #cfe0ee; box-shadow: var(--shadow); overflow: hidden; }
+tr.grp td { background: var(--tone-soft, #f1f0ea); font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--ink2); padding: 4px 8px !important; cursor: default; }
+.tag.missing { background: #ececec; color: #555; }

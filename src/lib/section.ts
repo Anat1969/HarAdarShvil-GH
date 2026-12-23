@@ -26,13 +26,13 @@ export function cut(a: Pt, b: Pt, scenario: Scenario | 'existing' = 'appendix'):
   for (const n of site.neighbours) if (n.dist < 200) scan(n.p, null, n.ground + n.h, 'old')
   if (scenario !== 'existing') {
     const houseParts = new Set(site.buildings.filter(x => x.kind === 'house').flatMap(x => x.parts))
-    for (const part of partsOf(scenario)) scan(part.p, part.z0, part.z1, houseParts.has(part) ? 'house' : 'new')
+    for (const part of partsOf(scenario)) scan(part.p, part.z0, part.z1, scenario === 'alt' || houseParts.has(part) ? 'house' : 'new')
     // retaining base under the apartment buildings, down to the existing ground
     if (scenario === 'appendix') for (const bl of site.buildings) if (bl.kind === 'apt') scan(bl.p, null, bl.base, 'new')
   }
   const tops = boxes.map(x => x.z1)
   const edges: number[] = []
-  let was = inside(site.boundary, a[0], a[1])
+  let was = inside(site.boundary, a[0], a[1])  // the alternative keeps the boundary of the deposited plan
   for (let s = 0.25; s <= len; s += 0.25) { const q = at(s); const now = inside(site.boundary, q[0], q[1]); if (now !== was) { edges.push(s); was = now } }
   return { len, ground: g, boxes, edges, zmin: Math.min(...g) - 4, zmax: Math.max(...g, ...tops) + 6 }
 }

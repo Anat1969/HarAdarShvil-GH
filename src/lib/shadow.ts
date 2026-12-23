@@ -1,9 +1,12 @@
 import { site, ground, centroid, type Part, type Pt, type Neighbour } from './site'
+import { altParts } from './alt'
 import { sunAt, israelTime, daylight } from './sun'
 
-export type Scenario = 'appendix' | 'envelope'
+export type Scenario = 'appendix' | 'envelope' | 'alt'
 
 export function partsOf(s: Scenario): Part[] {
+  // the alternative layout is a model of its own: none of the deposited buildings take part in it
+  if (s === 'alt') return altParts
   const houses = site.buildings.filter(b => b.kind === 'house').flatMap(b => b.parts)
   if (s === 'envelope') return [...site.envelopes.map(e => ({ p: e.p, z0: e.z0, z1: e.z1 })), ...houses]
   return site.buildings.flatMap(b => b.parts)

@@ -2,10 +2,12 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TrafficSim } from '../lib/traffic'
 import { site, ground, centroid, toLonLat, type Pt, type Part, type Neighbour } from '../lib/site'
+import { altBuildings, altRaw } from '../lib/alt'
+import { drawAlt } from '../ui/altDraw'
 import { sunAt, israelTime } from '../lib/sun'
 import { solveFlow, sampleFlow, type Flow } from '../lib/wind'
 
-export type Scenario = 'existing' | 'appendix' | 'envelope'
+export type Scenario = 'existing' | 'appendix' | 'envelope' | 'alt'
 export interface SceneState {
   scenario: Scenario
   month: number; day: number; hour: number
@@ -198,6 +200,7 @@ export class SiteScene {
   private hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7f6a, 0.9)
   private gProposed = new THREE.Group()
   private gEnvelope = new THREE.Group()
+  private gAlt = new THREE.Group()
   private gRoad = new THREE.Group()
   private gCars = new THREE.Group()
   private gWind = new THREE.Group()
@@ -213,8 +216,8 @@ export class SiteScene {
   private cars: { mesh: THREE.Mesh; kind: string }[] = []
   private sim = new TrafficSim()
   private path: { p: THREE.Vector3[]; len: number[]; total: number }
-  private labels: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always'; id?: string }[] = []
-  private homeLabel!: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always'; id?: string }
+  private labels: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always' | 'alt'; id?: string }[] = []
+  private homeLabel!: { el: HTMLElement; at: THREE.Vector3; group: 'proposed' | 'always' | 'alt'; id?: string }
   private labelLayer: HTMLElement
   private raf = 0
   private clock = new THREE.Clock()
@@ -253,12 +256,13 @@ export class SiteScene {
     this.buildNeighbours()
     this.buildProposed()
     this.buildEnvelope()
+    this.buildAlt()
     this.path = this.buildRoad()
     this.buildCars()
     this.buildWind()
     this.homeMarker = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 4), new THREE.MeshBasicMaterial({ color: 0x7a1f2b }))
     this.homeMarker.rotation.x = Math.PI; this.homeMarker.visible = false
-    this.scene.add(this.homeMarker, this.gProposed, this.gEnvelope, this.gRoad, this.gCars, this.gWind)
+    this.scene.add(this.homeMarker, this.gProposed, this.gEnvelope, this.gAlt, this.gRoad, this.gCars, this.gWind)
     this.buildLabels()
     this.drawGround()
     this.loadTiles()
@@ -303,6 +307,14 @@ export class SiteScene {
       for (const r of site.roads) { g.beginPath(); r.p.forEach((q, i) => (i ? g.lineTo(this.px(q[0]), this.py(q[1])) : g.moveTo(this.px(q[0]), this.py(q[1])))); g.stroke() }
     }
     const proposed = this.state.scenario !== 'existing'
+    if (this.state.scenario === 'alt') {
+      // the alternative layout: the same drawing as on its 2D plan, laid on the ground
+      const k = this.groundCanvas.width / (2 * HALF)
+      drawAlt(g, this.px, this.py, k, { homes: false, road: true, paths: true, community: true, tennis: true, park: true }, false)
+      g.strokeStyle = '#1c6fd6'; g.lineWidth = 7; this.poly(g, altRaw.boundary); g.stroke()
+      this.groundTex.needsUpdate = true
+      return
+    }
     if (this.state.ground === 'plan') {
       for (const z of site.zones) { g.fillStyle = ZONE_FILL[z.kind]; this.poly(g, z.p); g.fill() }
     } else if (proposed) {
@@ -407,6 +419,15 @@ export class SiteScene {
       w.castShadow = r.castShadow = true; this.gEnvelope.add(w, r)
     }
   }
+  /** the 32 two-family buildings of the alternative: walls to the eave and a pitched roof to the ridge of the section (+9.00) */
+  private buildAlt() {
+    const plaster = new THREE.MeshStandardMaterial({ color: 0xf3f0e6, roughness: 0.9, side: THREE.DoubleSide }), tile = new THREE.MeshStandardMaterial({ color: 0xa5563c, roughness: 0.9, side: THREE.DoubleSide })
+    for (const b of altBuildings) {
+      const p = ccw(b.p)
+      const w = new THREE.Mesh(wallGeometry(p, b.base, b.eave!), plaster), r = new THREE.Mesh(hipRoof(p, b.eave!, b.top - b.eave!), tile)
+      w.castShadow = r.castShadow = true; w.receiveShadow = true; this.gAlt.add(w, r)
+    }
+  }
   private buildRoad() {
     const pts = site.newRoad.map(q => V(q[0], q[1], ground(q[0], q[1]) + 0.35))
     const curve = new THREE.CatmullRomCurve3(pts)
@@ -456,7 +477,7 @@ export class SiteScene {
     this.gWind.add(this.windLines)
   }
   private buildLabels() {
-    const mk = (text: string, at: THREE.Vector3, group: 'proposed' | 'always', cls = '') => {
+    const mk = (text: string, at: THREE.Vector3, group: 'proposed' | 'always' | 'alt', cls = '') => {
       const el = document.createElement('div'); el.className = 'scene-label ' + cls; el.textContent = text
       this.labelLayer.appendChild(el); this.labels.push({ el, at, group })
     }
@@ -466,6 +487,8 @@ export class SiteScene {
     }
     for (const n of site.neighbours) if (n.name && n.dist < 220) mk(n.name, V(n.c[0], n.c[1], n.ground + n.h + 3), 'always', 'quiet')
     mk('צפון', V(0, 235, ground(0, 235) + 8), 'always', 'north')
+    for (const [k, q] of Object.entries(altRaw.labels)) mk(`מקבץ ${k} · 8 דירות`, V(q[0], q[1], ground(q[0], q[1]) + 12), 'alt')
+    { const c = centroid(altRaw.community.building); mk('מבנה קהילה · גובה לא צוין', V(c[0], c[1], ground(c[0], c[1]) + 3), 'alt'); const t = centroid(altRaw.tennis.court); mk('מגרש טניס', V(t[0], t[1], ground(t[0], t[1]) + 3), 'alt') }
     // one label per house beside the plan (its address), and one for the chosen house; the text is filled in apply()
     for (const n of site.neighbours) if (!n.public && n.dist < 60) { mk('', V(n.c[0], n.c[1], n.ground + n.h + 2), 'always', 'addr'); this.labels[this.labels.length - 1].id = n.id }
     mk('', V(0, 0, 0), 'always', 'home'); this.homeLabel = this.labels[this.labels.length - 1]
@@ -482,10 +505,11 @@ export class SiteScene {
     const s = this.state
     this.gProposed.visible = s.scenario === 'appendix'
     this.gEnvelope.visible = s.scenario === 'envelope'
-    this.gRoad.visible = s.scenario !== 'existing'
-    this.gCars.visible = s.traffic && s.scenario !== 'existing'
+    this.gAlt.visible = s.scenario === 'alt'
+    this.gRoad.visible = s.scenario !== 'existing' && s.scenario !== 'alt'
+    this.gCars.visible = s.traffic && s.scenario !== 'existing' && s.scenario !== 'alt'
     this.gWind.visible = s.wind
-    for (const l of this.labels) l.el.style.display = s.labels && (l.group === 'always' || s.scenario !== 'existing') ? '' : 'none'
+    for (const l of this.labels) l.el.style.display = s.labels && (l.group === 'always' || (l.group === 'alt' ? s.scenario === 'alt' : s.scenario !== 'existing' && s.scenario !== 'alt')) ? '' : 'none'
     for (const l of this.labels) if (l.id) { const t = l.id === s.home ? '' : s.addr?.[l.id] ?? ''; l.el.textContent = t; if (!t) l.el.style.display = 'none' }
     // sun
     const sun = sunAt(israelTime(s.month, s.day, s.hour))
@@ -514,7 +538,8 @@ export class SiteScene {
     }
   }
   setView(id: string, instant = false) {
-    const v = VIEWS.find(x => x.id === id) ?? VIEWS[0]
+    // a closer aerial view for the low buildings of the alternative
+    const v = id === 'alt' ? { id, label: '', pos: [-70, -170, 95] as [number, number, number], look: [5, 5, 4] as [number, number, number] } : VIEWS.find(x => x.id === id) ?? VIEWS[0]
     const eye = v.pos[2] === 0
     const pos = V(v.pos[0], v.pos[1], eye ? ground(v.pos[0], v.pos[1]) + 1.7 : H0 + v.pos[2] + 20)
     const look = V(v.look[0], v.look[1], H0 + v.look[2] + (eye ? 10 : 0))

@@ -28,3 +28,4 @@ export const IcoLabel = () => <I><path d="M4 12V4h8l8 8-8 8z" /><circle cx="8" c
 export const IcoLayers = () => <I><path d="M12 3 3 8l9 5 9-5z" /><path d="M3 12l9 5 9-5M3 16l9 5 9-5" /></I>
 
 export const IcoExt = () => <I><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></I>
+export const IcoAlt = () => <I><path d="M4 11l4-3 4 3v6H4z" /><path d="M12 11l4-3 4 3v6h-8" /><path d="M3 20h18" /></I>

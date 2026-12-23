@@ -1,7 +1,7 @@
 import { lazy, Suspense, createElement, useEffect } from 'react'
 import { useRoute } from './lib/route'
 import { useProximity } from './lib/proximity'
-import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoReply, IcoLaw } from './icons'
+import { IcoOpen, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoAlt, IcoReply, IcoLaw } from './icons'
 import Cover from './pages/Cover'
 import Open from './pages/Open'
 import Shade from './pages/Shade'
@@ -13,6 +13,7 @@ import Objection from './pages/Objection'
 import Sources from './pages/Sources'
 import Reply from './pages/Reply'
 import Horaot from './pages/Horaot'
+import Alt from './pages/Alt'
 
 const Model = lazy(() => import('./pages/Model'))
 declare const __SHA__: string
@@ -25,6 +26,7 @@ const NAV = [
   { href: '/wind', label: 'רוח', icon: <IcoWind /> },
   { href: '/traffic', label: 'תנועה', icon: <IcoCar /> },
   { href: '/facilities', label: 'מתקנים', icon: <IcoCut /> },
+  { href: '/alt', label: 'חלופה תכנונית', icon: <IcoAlt /> },
   { href: '/horaot', label: 'הוראות התב"ע', icon: <IcoLaw /> },
   { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
   { href: '/reply', label: 'מענה', icon: <IcoReply /> },
@@ -51,6 +53,7 @@ export default function App() {
       {path === '/open' && <Open />}
       {path === '/model' && <Suspense fallback={<main className="page"><p>טוען את המודל...</p></main>}><Model /></Suspense>}
       {path === '/sections' && <Sections />}
+      {path === '/alt' && <Alt />}
       {path === '/shade' && <Shade />}
       {path === '/wind' && <Wind />}
       {path === '/traffic' && <Traffic />}
