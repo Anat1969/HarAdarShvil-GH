@@ -410,3 +410,15 @@ td.rank { color: var(--ink2); font-size: 12.5px; width: 1%; }
 .alt3d { position: relative; aspect-ratio: 1; background: #cfe0ee; box-shadow: var(--shadow); overflow: hidden; }
 tr.grp td { background: var(--tone-soft, #f1f0ea); font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--ink2); padding: 4px 8px !important; cursor: default; }
 .tag.missing { background: #ececec; color: #555; }
+/* the bordering streets: a table the resident fills in */
+table.st .in { font: inherit; font-size: 13px; border: 0; border-bottom: 1px solid var(--rule, #d9d6cb); background: transparent; padding: 2px 3px; min-width: 0; max-width: 100%; color: inherit; }
+table.st .in:focus { outline: 2px solid var(--tone); outline-offset: 1px; background: #fff; }
+table.st .in.no { width: 44px; font-weight: 600; text-align: center; margin-inline-start: 4px; }
+table.st select.in { max-width: 108px; }
+table.st tr.dim2 td { opacity: .72; }
+.ws-head a.press { text-decoration: none; }
+table.st { table-layout: fixed; width: 100%; }
+table.st td, table.st th { padding-inline: 3px; }
+table.st td .in { width: 100%; box-sizing: border-box; }
+table.st td.nw select.in { width: calc(100% - 46px); max-width: none; }
+table.st td.nw .in.no { width: 40px; margin-inline-start: 2px; padding-inline: 0; }
