@@ -1,23 +1,35 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { site, type Pt } from '../lib/site'
+import { addressOf, useAddresses } from '../lib/address'
 
 export interface MapApi { ctx: CanvasRenderingContext2D; X: (x: number) => number; Y: (y: number) => number; s: number; size: number }
-interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[]; onPoint?: (x: number, y: number) => void }
+interface Props { half?: number; cx?: number; cy?: number; scenario: 'existing' | 'appendix' | 'envelope'; draw?: (m: MapApi, t: number, dt: number) => void; animate?: boolean; home?: string | null; onPick?: (id: string) => void; zones?: boolean; deps?: unknown[]; onPoint?: (x: number, y: number) => void
+  /** label every private house closer to the plan than this many metres with its house number, and name the streets */
+  addr?: number
+  /** which of those houses to label (the page's legend filter) */
+  addrFilter?: (id: string) => boolean }
 const ZC: Record<string, string> = { resC: '#f5a046', resA: '#fae83c', open: '#aad746', road: '#eb5a6e' }
 
 /** North-up plan view of the site drawn from the same data as the 3D model */
-export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [], onPoint }: Props) {
+export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, animate = false, home, onPick, zones = true, deps = [], onPoint, addr = 0, addrFilter }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const book = useAddresses()
+  const [zoom, setZoom] = useState(false)
+  const filt = useRef(addrFilter); filt.current = addrFilter
   useEffect(() => {
     const cv = ref.current!
     const size = 900
-    cv.width = cv.height = size
+    // the drawing is made in a 900-unit space and rendered sharper, so labels stay readable on a large map
+    const K = 1.7
+    cv.width = cv.height = size * K
     const ctx = cv.getContext('2d')!
+    ctx.setTransform(K, 0, 0, K, 0, 0)
     const s = size / (2 * half)
     const X = (x: number) => (x - cx + half) * s, Y = (y: number) => (half - (y - cy)) * s
     const poly = (p: Pt[]) => { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.closePath() }
-    const base = document.createElement('canvas'); base.width = base.height = size
+    const base = document.createElement('canvas'); base.width = base.height = size * K
     const b = base.getContext('2d')!
+    b.setTransform(K, 0, 0, K, 0, 0)
     const render = (c: CanvasRenderingContext2D) => {
       const keep = ctx
       c.fillStyle = '#f7f6f1'; c.fillRect(0, 0, size, size)
@@ -31,14 +43,50 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
       c.strokeStyle = '#1c6fd6'; c.lineWidth = 2.5; c.setLineDash(scenario === 'existing' ? [8, 6] : []); P(site.boundary); c.stroke(); c.setLineDash([])
       // north arrow
       c.fillStyle = '#33332f'; c.beginPath(); c.moveTo(size - 30, 18); c.lineTo(size - 22, 42); c.lineTo(size - 30, 36); c.lineTo(size - 38, 42); c.closePath(); c.fill()
+      // street names, once per street, along its longest stretch inside the view
+      if (addr) {
+        const best = new Map<string, { l: number; a: Pt; b: Pt }>()
+        for (const r of site.roads) {
+          if (!r.name || r.kind === 'service') continue
+          for (let i = 0; i < r.p.length - 1; i++) {
+            const a = r.p[i], q = r.p[i + 1], mx = X((a[0] + q[0]) / 2), my = Y((a[1] + q[1]) / 2)
+            if (mx < 60 || my < 30 || mx > size - 60 || my > size - 30) continue
+            const l = Math.hypot(q[0] - a[0], q[1] - a[1]), cur = best.get(r.name)
+            if (!cur || l > cur.l) best.set(r.name, { l, a, b: q })
+          }
+        }
+        c.font = '500 12.5px "IBM Plex Sans Hebrew"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
+        for (const [name, g] of best) {
+          let ang = Math.atan2(-(g.b[1] - g.a[1]), g.b[0] - g.a[0]); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI
+          c.save(); c.translate(X((g.a[0] + g.b[0]) / 2), Y((g.a[1] + g.b[1]) / 2)); c.rotate(ang)
+          c.strokeStyle = 'rgba(247,246,241,.9)'; c.lineWidth = 4; c.strokeText(name, 0, 0); c.fillStyle = '#55554f'; c.fillText(name, 0, 0); c.restore()
+        }
+        c.textBaseline = 'alphabetic'
+      }
       void keep
+    }
+    /** the house numbers: the same address as in the tables */
+    const numbers = () => {
+      if (!addr) return
+      ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 11.5px Chivo'
+      for (const n of site.neighbours) {
+        if (n.public || n.dist >= addr || (filt.current && !filt.current(n.id))) continue
+        const a = addressOf(n.id), t = a.known ? a.no : '?', mine = n.id === home
+        const w = Math.max(15, ctx.measureText(t).width + 7), x = X(n.c[0]), y = Y(n.c[1])
+        if (!a.known && !mine) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(t, x, y + 0.5); continue }
+        ctx.fillStyle = mine ? '#7a1f2b' : '#fff'; ctx.strokeStyle = mine ? '#fff' : '#33332f'; ctx.lineWidth = mine ? 2 : 0.9
+        ctx.beginPath(); ctx.roundRect(x - w / 2, y - 7.5, w, 15, 7.5); ctx.fill(); ctx.stroke()
+        ctx.fillStyle = mine ? '#fff' : '#1d1d1b'; ctx.fillText(t, x, y + 0.8)
+      }
+      ctx.restore()
     }
     render(b)
     let raf = 0, last = performance.now(), t = 0
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt
-      ctx.drawImage(base, 0, 0)
+      ctx.drawImage(base, 0, 0, size, size)
       draw?.({ ctx, X, Y, s, size }, t, dt)
+      numbers()
       if (animate) raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -56,6 +104,14 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
     void poly
     return () => { cancelAnimationFrame(raf); cv.removeEventListener('click', click) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [half, cx, cy, scenario, animate, home, zones, ...deps])
-  return <canvas ref={ref} className="map" style={{ cursor: onPick || onPoint ? 'pointer' : undefined }} />
+  }, [half, cx, cy, scenario, animate, home, zones, addr, book, ...deps])
+  // on a narrow screen the plan can be enlarged and dragged, so the house numbers are readable
+  return (
+    <div className={'mapbox' + (zoom ? ' zoom' : '')}>
+      <div className="mapscroll" ref={el => { if (el && zoom) { el.scrollLeft = -(el.scrollWidth - el.clientWidth) / 2; el.scrollTop = (el.scrollHeight - el.clientHeight) / 2 } }}>
+        <canvas ref={ref} className="map" style={{ cursor: onPick || onPoint ? 'pointer' : undefined }} />
+      </div>
+      <button className="press mapzoom" onClick={() => setZoom(z => !z)} aria-pressed={zoom}>{zoom ? 'הקטנה' : 'הגדלה'}</button>
+    </div>
+  )
 }

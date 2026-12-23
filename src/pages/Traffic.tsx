@@ -9,6 +9,8 @@ import { PLAN } from '../lib/facts'
 import { useLocal } from '../lib/route'
 
 const school = site.neighbours.find(n => n.name?.includes('בית ספר'))
+/** the legend of the cars: each entry is also a filter on the plan */
+const KINDS: [string, string, string][] = [['plan-out', '#f3c623', 'יוצאות מהתוכנית'], ['plan-in', '#ffffff', 'נכנסות לתוכנית'], ['bg', '#9aa3ad', 'התנועה הקיימת'], ['stop', '#b3261e', 'עומדות']]
 /** what the clock shows: a window of the day, and where in it the time-lapse starts */
 const WINS = { am: { label: 'הבוקר', from: 6.5, to: 9, start: 7.25 }, pm: { label: 'אחר הצהריים', from: 16, to: 19, start: 16.75 }, day: { label: 'יום שלם', from: 5, to: 23, start: 5 } } as const
 type Win = keyof typeof WINS
@@ -24,6 +26,8 @@ export default function Traffic() {
   const [run, setRun] = useState(true)
   const [clock, setClock] = useState<number>(WINS[win].start)
   const [maxQ, setMaxQ] = useState(0)
+  const [kind, setKind] = useState<string | null>(null)
+  const kindRef = useRef<string | null>(null); kindRef.current = kind
   const [sub, setSub] = useLocal('haradar.tr.sub', true)
   const [share, setShare] = useLocal('haradar.tr.share', 0.4)
   const [bg, setBg] = useLocal('haradar.tr.bg2', 100)
@@ -55,15 +59,17 @@ export default function Traffic() {
   const table = dayTable(dayIn), tMax = Math.max(1, ...table.map(r => r.out + r.inn))
   const restTrips = Math.max(0, dayTrips - rushCars - peakTrips)
   return (
-    <main className="page stack rise">
+    <main className="page wide stack rise">
+      <div className="ws ctl">
+      <div className="ws-head">
       <div>
         <div className="kicker">תנועה · מטרת הדף: כמה מכוניות, ולאן הן יוצאות</div>
         <h1><mark>{hh} יחידות דיור</mark>, עד {owned} מכוניות, יוצאות דרך חיבור אחד אל הכיכר</h1>
       </div>
       <p className="lead">במסמך הסביבתי אין <b>נפח תנועה אחד</b>: לא נסיעות ליום, לא שעת שיא ולא בדיקת צומת. נספח התנועה מוגדר <b>מנחה</b>, והוא לא היה בין המסמכים שעמדו לרשותי. המספרים כאן הם הערכה שקופה: מזיזים את ההנחות ורואים את התוצאה.</p>
-      <div className="golden rev">
-        <div className="stack">
-          <MapCanvas scenario="appendix" animate half={115} cx={50} cy={-62} deps={[win]} draw={({ ctx, X, Y, s }, _t, dt) => {
+      </div>
+        <div className="ws-map">
+          <MapCanvas scenario="appendix" animate half={115} cx={50} cy={-62} deps={[win]} addr={140} draw={({ ctx, X, Y, s }, _t, dt) => {
             const line = (p: Pt[], w: number, col: string, dash: number[] = []) => { ctx.strokeStyle = col; ctx.lineWidth = w * s; ctx.setLineDash(dash.map(d => d * s)); ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.stroke(); ctx.setLineDash([]) }
             ctx.lineJoin = 'round'; ctx.lineCap = 'round'
             // the plan's road zone, as drawn in the plan, in asphalt colour
@@ -91,12 +97,14 @@ export default function Traffic() {
             mq.current = Math.max(mq.current, sim.current.waiting)
             for (const c of sim.current.cars) {
               ctx.save(); ctx.translate(X(c.x), Y(c.y)); ctx.rotate(Math.atan2(-c.hy, c.hx))
+              ctx.globalAlpha = kindRef.current == null || (kindRef.current === 'stop' ? c.v < 0.4 : c.kind === kindRef.current) ? 1 : 0.13
               ctx.fillStyle = c.kind === 'plan-out' ? '#f3c623' : c.kind === 'plan-in' ? '#ffffff' : '#9aa3ad'
               ctx.strokeStyle = '#1c1c1a'; ctx.lineWidth = 0.35 * s
               ctx.fillRect(-3.6 * s, -1.6 * s, 7.2 * s, 3.2 * s); ctx.strokeRect(-3.6 * s, -1.6 * s, 7.2 * s, 3.2 * s)
               if (c.v < 0.4) { ctx.fillStyle = '#b3261e'; ctx.fillRect(-3.6 * s, -1.6 * s, 1.5 * s, 3.2 * s) }   // brake lights: a standing car
               ctx.restore()
             }
+            ctx.globalAlpha = 1
             // the entrance to the roundabout, where the load shows
             const ex = T.nw[0]
             ctx.strokeStyle = '#b3261e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(ex[0]), Y(ex[1]), 17 * s, 0, 7); ctx.stroke()
@@ -107,7 +115,7 @@ export default function Traffic() {
             }
             label('הכניסה לכיכר', X(ex[0]) - 60 * s, Y(ex[1]) + 6, '#b3261e', 20)
             label('כיכר נוף הרים', X(RING.c[0]) + 40 * s, Y(RING.c[1]) + 4)
-            label('הדרך המוצעת', X(88), Y(-45)); label('פניית סיבוב', X(HEAD.c[0]), Y(HEAD.c[1]) - 15 * s)
+            label('הדרך המוצעת', X(62), Y(-45)); label('פניית סיבוב', X(HEAD.c[0]), Y(HEAD.c[1]) - 15 * s)
             const hall = site.neighbours.find(n => n.name?.includes('ספורט'))
             if (hall) label(hall.name!, X(hall.c[0]), Y(hall.c[1]) - 10)
             if (school) label(school.name!, X(school.c[0]), Y(school.c[1]) - 10)
@@ -122,6 +130,12 @@ export default function Traffic() {
               <span className="small">השעה <b className="num">{hm(clock)}</b>: <b className="num">{Math.round(perHour)}</b> מכוניות בשעה מהתוכנית, <b className="num">{Math.round(now.pOut * 100)}%</b> מהן יוצאות. שעה נראית כ-<span className="num">{Math.round(3600 / (SPEEDS[speed] ?? 30) / 6) / 10}</span> דקות. צהוב: יוצאים. לבן: נכנסים. אפור: התנועה הקיימת. אדום: מכונית עומדת. הקשתות האדומות בשעון: שעות השיא.</span>
             </div>
           </div>
+          <div className="legend pick" role="group" aria-label="מקרא: המכוניות בהמחשה">
+            {KINDS.map(([k, c, l]) => <button key={k} className="lg" aria-pressed={kind === k} onClick={() => setKind(v => (v === k ? null : k))} title="הבלטת המכוניות האלה בתוכנית"><i style={{ background: c, boxShadow: 'inset 0 0 0 1px #55554f' }} />{l}</button>)}
+            {kind != null && <button className="press" onClick={() => setKind(null)}>הצגת הכול</button>}
+          </div>
+        </div>
+        <div className="ws-side">
           <div className="card stack">
             <div className="row"><h3 className="grow">הנסיעות של התוכנית לפי שעה</h3><span className="tag assumed">הנחה</span></div>
             <svg viewBox="0 0 380 132" style={{ width: '100%' }} role="img" aria-label="נסיעות לפי שעה, יוצאות ונכנסות">
@@ -161,8 +175,6 @@ export default function Traffic() {
             </ol>
             <div className="note"><b>מה נבדק, ומה ההמחשה לא יודעת.</b> נבדק שמספר המכוניות שמופיעות בחלון תואם לגרף, ושההאצה אינה מאריכה את התור. ההמחשה אינה בדיקת קיבולת: אין בה הולכי רגל, הסעות תלמידים, חניה בצד הדרך או רכב כבד, וכל אלה <b>מוסיפים</b> עומס ליד בית הספר ואולם הספורט. את המספרים המחייבים צריך לדרוש מהיזם. <span className="tag reading">פרשנות</span></div>
           </div>
-        </div>
-        <div className="stack">
           <div className="stats" style={{ gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{perHour > 0 ? Math.round(perHour) : 0}</span><div className="t">מכוניות בשעה מהתוכנית, בשעה <span className="num">{hm(clock)}</span></div><div className="s">מכונית כל <span className="num">{Math.round(3600 / Math.max(1, perHour))}</span> שניות מ-{hh} יחידות דיור. <span className="tag assumed">הנחה</span></div></div>
             <div className="stat"><span className={'v ' + (queue >= 2 ? 'bad' : '')}>{queue.toFixed(1)}</span><div className="t">מכוניות עומדות עכשיו ליד הכיכר. השיא מתחילת ההרצה: <span className="num">{maxQ.toFixed(1)}</span></div><div className="s">הכניסה לכיכר נותנת זכות קדימה לתנועה שבתוכה. <span className="tag assumed">הנחה</span></div></div>

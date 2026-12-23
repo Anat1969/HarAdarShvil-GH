@@ -33,3 +33,22 @@ export function AddressBox({ id }: { id: string }) {
     </div>
   )
 }
+
+/** The chosen house, by address, with the way to the same house on every other screen. The choice is kept on the device, so each screen opens on it. */
+export function HouseLinks({ id, here, children }: { id: string; here: 'sections' | 'shade' | 'wind' | 'model'; children?: React.ReactNode }) {
+  useAddresses()
+  const L: [string, string][] = [['sections', 'חתך'], ['shade', 'צל'], ['wind', 'רוח'], ['model', 'מודל תלת ממדי']]
+  return (
+    <p className="small picked"><b>{houseText(id)}</b>{children ? <>: {children}</> : null} <span className="hlinks">אותו בית ב: {L.filter(l => l[0] !== here).map(([r, l]) => <a key={r} href={'#/' + r}>{l}</a>)}</span></p>
+  )
+}
+
+/** bring the row of a house into view and flash it; the plan is sticky, so it stays in view beside the row */
+export function focusRow(box: HTMLElement | null, id: string, flash = true) {
+  requestAnimationFrame(() => {
+    const el = box?.querySelector<HTMLElement>(`tr[data-id="${id}"]`); if (!el) return
+    const r = el.getBoundingClientRect()
+    if (r.top < 70 || r.bottom > innerHeight - 10) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+    if (flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash') }
+  })
+}
