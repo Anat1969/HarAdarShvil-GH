@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import MapCanvas from '../ui/MapCanvas'
 import { focusRow, HouseLinks } from '../ui/House'
-import { addressOf, residentOf, setAddr, useAddresses, STREETS, typedBook, isShared, type Addr } from '../lib/address'
+import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, type Addr } from '../lib/address'
 import { groupLink } from '../lib/cloud'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
@@ -31,7 +31,7 @@ function importTable(rows: string[][]): number {
     const c = row0.map(x => (x ?? '').toString().trim())
     const h = c.findIndex(x => x.startsWith('מזהה'))
     if (h >= 0) { map = new Map(); COLS.forEach(([k, t]) => { const i = c.findIndex(x => x.startsWith(t)); if (i >= 0) map.set(k, i - h) }); continue }
-    const idAt = c.findIndex(x => /^\d{9}$/.test(x) && ROWS.some(r => r.n.id === x))
+    const idAt = c.findIndex(x => /^\d{9}(-[12])?$/.test(x) && ROWS.some(r => unitsOf(r.n.id).includes(x)))
     if (idAt < 0) continue
     const get = (k: string) => { const i = map.get(k); return i == null ? '' : c[idAt + i] ?? '' }
     const a: Addr = {}
@@ -73,7 +73,8 @@ export default function Streets() {
   const shared = isShared()
   const upload = async (f?: File) => { if (!f) return; try { setGot(importTable(await readXlsx(f))) } catch { setGot(-1) } }
   const box = useRef<HTMLDivElement>(null)
-  const rows = useMemo(() => ROWS.filter(r => all || r.touch).map(r => ({ ...r, a: addressOf(r.n.id, book), res: residentOf(r.n.id, book) })), [book, all])
+  // one row for each address: a two-family house gives two rows, one for each family
+  const rows = useMemo(() => ROWS.filter(r => all || r.touch).flatMap(r => { const u = unitsOf(r.n.id, book); return u.map(key => ({ ...r, key, duo: u.length > 1, foot: r.foot / u.length, a: addressOf(key, book), res: residentOf(key, book) })) }), [book, all])
   const streets = useMemo(() => [...new Set(rows.map(r => r.a.street))].sort((a, b) => rows.filter(r => r.a.street === b && r.touch).length - rows.filter(r => r.a.street === a && r.touch).length), [rows])
   const shown = new Set(rows.map(r => r.n.id))
   const filled = rows.filter(r => r.res.family || r.res.owner).length
@@ -81,7 +82,7 @@ export default function Streets() {
   const copy = async () => {
     const head = ['מזהה', 'רחוב', 'מספר', 'תיקון כתובת', ...FIELDS.map(f => f[1]), 'הערות']
     const b = typedBook()
-    const lines = ROWS.filter(r => b[r.n.id]).map(r => { const a = addressOf(r.n.id), x = b[r.n.id]; return [r.n.id, a.street, a.no, '', ...FIELDS.map(f => x[f[0]] ?? ''), x.note ?? ''].join('\t') })
+    const lines = ROWS.flatMap(r => unitsOf(r.n.id)).filter(k => b[k]).map(k => { const a = addressOf(k), x = b[k]; return [k, a.street, a.no, '', ...FIELDS.map(f => x[f[0]] ?? ''), x.note ?? ''].join('\t') })
     try { await navigator.clipboard.writeText([head.join('\t'), ...lines].join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { /* ignore */ }
   }
   return (
@@ -115,12 +116,12 @@ export default function Streets() {
             {Object.entries(COLOR).map(([s, c]) => <span key={s}><i style={{ background: c }} />{s}</span>)}
             <span><i style={{ background: '#6b5a2e' }} />רחוב אחר</span><span><i style={{ background: '#1c6fd6' }} />הקו הכחול: גבול התוכנית</span><span><i style={{ background: '#8f8c82' }} />בתים רחוקים יותר</span>
           </div>
-          <p className="small">צבע מלא: בית בשורה הראשונה, ששום בית אחר לא עומד בינו לבין הקו הכחול. צבע חלש: שורה שנייה, עד 45 מטר. המספר על הבית הוא מספר הבית. לחיצה על בית בוחרת את השורה שלו. <span className="tag reading">פרשנות</span> ההתאמה בין מספר לבית נעשתה לפי מפת המועצה, בדיוק של כ-8 מטר. שני מספרים על בית אחד הם בית דו משפחתי. מבוא הבוסתן 2 מופיע במפת המועצה, אבל אין לו בית במיפוי ולכן אין לו שורה.</p>
+          <p className="small">צבע מלא: בית בשורה הראשונה, ששום בית אחר לא עומד בינו לבין הקו הכחול. צבע חלש: שורה שנייה, עד 45 מטר. המספר על הבית הוא מספר הבית. לחיצה על בית בוחרת את השורה שלו. <span className="tag reading">פרשנות</span> ההתאמה בין מספר לבית נעשתה לפי מפת המועצה, בדיוק של כ-8 מטר. בית דו משפחתי מסומן בקו של הקיר המשותף, ולכל אחת משתי הכתובות שלו יש תווית ושורה משלה. איזה חצי שייך לאיזה מספר נקבע לפי כיוון עליית המספרים ברחוב. מבוא הבוסתן 2 מופיע במפת המועצה, אבל אין לו בית במיפוי ולכן אין לו שורה.</p>
         </div>
         <div className="ws-side">
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{ROWS.filter(r => r.touch).length}</span><div className="t">בתים גובלים בקו הכחול</div></div>
-            <div className="stat"><span className="v">{ROWS.length}</span><div className="t">בתים עד 45 מטר</div></div>
+            <div className="stat"><span className="v">{ROWS.flatMap(r => unitsOf(r.n.id, book)).length}</span><div className="t">כתובות ב-{ROWS.length} בניינים, עד 45 מטר</div></div>
             <div className="stat"><span className="v">{filled}</span><div className="t">שורות שמולא בהן שם</div></div>
           </div>
           {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
@@ -132,18 +133,18 @@ export default function Streets() {
               const list = rows.filter(r => r.a.street === st).sort((a, b) => Number(b.touch) - Number(a.touch) || num(a.a.no) - num(b.a.no))
               return (
                 <div key={st} className="card scroll" style={{ padding: 0 }}>
-                  <p className="sortnow" style={{ borderInlineStart: `4px solid ${colorOf(st)}` }}><b>{st}</b>: <span className="num">{list.filter(r => r.touch).length}</span> בתים גובלים{all && <>, ועוד <span className="num">{list.filter(r => !r.touch).length}</span> בשורה השנייה</>}. ממוין לפי מספר הבית.</p>
+                  <p className="sortnow" style={{ borderInlineStart: `4px solid ${colorOf(st)}` }}><b>{st}</b>: <span className="num">{list.filter(r => r.touch).length}</span> כתובות גובלות{all && <>, ועוד <span className="num">{list.filter(r => !r.touch).length}</span> בשורה השנייה</>}. שורה לכל כתובת, ממוין לפי מספר הבית.</p>
                   <table className="t st">
                     <colgroup>{[21, 11, 11, 14, 7, 7, 6, 10, 7, 6].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
                     <thead><tr><th>רחוב ומספר</th>{FIELDS.map(f => <th key={f[0]}>{f[1]}</th>)}<th title="שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי">תכסית, מ"ר</th><th>עד הקו, מ'</th></tr></thead>
                     <tbody>{list.map(r => (
-                      <tr key={r.n.id} data-id={r.n.id} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => setHome(r.n.id)}>
+                      <tr key={r.key} data-id={r.n.id} data-unit={r.key} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => setHome(r.n.id)}>
                         <td className="nw">
-                          <select className="in" value={r.a.street} onChange={e => setAddr(r.n.id, { street: e.target.value })} aria-label="רחוב" onClick={e => e.stopPropagation()}>{STREETS.map(s => <option key={s}>{s}</option>)}</select>
-                          <input className="in no" value={r.a.no} placeholder="מס'" onChange={e => setAddr(r.n.id, { no: e.target.value })} aria-label="מספר בית" onClick={e => e.stopPropagation()} />
+                          <select className="in" value={r.a.street} onChange={e => setAddr(r.key, { street: e.target.value })} aria-label="רחוב" onClick={e => e.stopPropagation()}>{STREETS.map(s => <option key={s}>{s}</option>)}</select>
+                          <input className="in no" value={r.a.no} placeholder="מס'" onChange={e => setAddr(r.key, { no: e.target.value })} aria-label="מספר בית" onClick={e => e.stopPropagation()} />
                         </td>
-                        {FIELDS.map(f => <td key={f[0]}><input className="in" value={r.res[f[0]] ?? ''} placeholder={f[2]} onChange={e => setAddr(r.n.id, { [f[0]]: e.target.value })} aria-label={f[1]} onClick={e => e.stopPropagation()} /></td>)}
-                        <td className="num nw" title={'מ' + sideOf(r.n.c) + ' לתוכנית'}>{Math.round(r.foot)}</td>
+                        {FIELDS.map(f => <td key={f[0]}><input className="in" value={r.res[f[0]] ?? ''} placeholder={f[2]} onChange={e => setAddr(r.key, { [f[0]]: e.target.value })} aria-label={f[1]} onClick={e => e.stopPropagation()} /></td>)}
+                        <td className="num nw" title={(r.duo ? 'חצי מתכסית הבניין הדו משפחתי. ' : '') + 'מ' + sideOf(r.n.c) + ' לתוכנית'}>{Math.round(r.foot)}</td>
                         <td className="num nw"><b>{r.edge.toFixed(1)}</b></td>
                       </tr>))}</tbody>
                   </table>

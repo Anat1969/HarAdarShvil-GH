@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { site, type Pt } from '../lib/site'
-import { addressOf, useAddresses } from '../lib/address'
+import { addressOf, unitLayout, useAddresses } from '../lib/address'
 import { altRaw } from '../lib/alt'
 import { drawAlt } from './altDraw'
 
@@ -75,12 +75,17 @@ export default function MapCanvas({ half = 190, cx = 0, cy = 0, scenario, draw, 
       ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.font = '600 11.5px Chivo'
       for (const n of site.neighbours) {
         if (n.public || n.dist >= addr || (filt.current && !filt.current(n.id))) continue
-        const a = addressOf(n.id), t = a.known ? a.no : '?', mine = n.id === home
-        const w = Math.max(15, ctx.measureText(t).width + 7), x = X(n.c[0]), y = Y(n.c[1])
-        if (!a.known && !mine) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(t, x, y + 0.5); continue }
-        ctx.fillStyle = mine ? '#7a1f2b' : '#fff'; ctx.strokeStyle = mine ? '#fff' : '#33332f'; ctx.lineWidth = mine ? 2 : 0.9
-        ctx.beginPath(); ctx.roundRect(x - w / 2, y - 7.5, w, 15, 7.5); ctx.fill(); ctx.stroke()
-        ctx.fillStyle = mine ? '#fff' : '#1d1d1b'; ctx.fillText(t, x, y + 0.8)
+        const mine = n.id === home, lay = unitLayout(n.id)
+        // a two-family house: the shared wall, and one label for each of its two addresses
+        if (lay.wall) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(X(lay.wall[0][0]), Y(lay.wall[0][1])); ctx.lineTo(X(lay.wall[1][0]), Y(lay.wall[1][1])); ctx.stroke(); ctx.strokeStyle = '#33332f'; ctx.lineWidth = 0.9; ctx.stroke() }
+        for (const u of lay.units) {
+          const a = addressOf(u.key), t = a.known ? a.no : '?'
+          const w = Math.max(15, ctx.measureText(t).width + 7), x = X(u.c[0]), y = Y(u.c[1])
+          if (!a.known && !mine) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(t, x, y + 0.5); continue }
+          ctx.fillStyle = mine ? '#7a1f2b' : '#fff'; ctx.strokeStyle = mine ? '#fff' : '#33332f'; ctx.lineWidth = mine ? 2 : 0.9
+          ctx.beginPath(); ctx.roundRect(x - w / 2, y - 7.5, w, 15, 7.5); ctx.fill(); ctx.stroke()
+          ctx.fillStyle = mine ? '#fff' : '#1d1d1b'; ctx.fillText(t, x, y + 0.8)
+        }
       }
       ctx.restore()
     }

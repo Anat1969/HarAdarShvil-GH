@@ -28,6 +28,53 @@ const STREET = new Map(site.neighbours.map(n => {
   return [n.id, best]
 }))
 
+/* ---- two-family houses: two addresses on one footprint, with a shared wall ----
+ * A number written as a pair ("63-65", "59ג-ד") makes the house two units, each with its own key (<id>-1, <id>-2), its own address,
+ * its own row in the tables and its own label on the maps. Which half of the footprint is which is a READING: the half that faces the
+ * neighbour with the higher number on the same street gets the higher number. */
+export const splitNo = (no: string): string[] => {
+  const m = /^(\d+)([א-ת]?)\s*-\s*(\d*)([א-ת]?)$/.exec((no ?? '').trim())
+  return m && (m[3] || m[4]) ? [m[1] + m[2], (m[3] || m[1]) + m[4]] : [no ?? '']
+}
+const baseOf = (id: string) => id.split('-')[0]
+/** the address a key has before anyone typed anything about that key itself */
+function defOf(id: string, b: Book): { street: string; no: string } {
+  const base = baseOf(id), u = id.includes('-') ? +id.split('-')[1] : 0
+  const a0 = { ...BAKED[base], ...(u ? b[base] : {}) }
+  const street = a0.street || STREET.get(base) || ''
+  return { street, no: u ? splitNo(a0.no ?? '')[u - 1] ?? '' : BAKED[base]?.no ?? '' }
+}
+/** the keys of the units of a house: one, or two for a two-family house */
+export function unitsOf(id: string, b: Book = view): string[] {
+  const a0 = { ...BAKED[id], ...b[id] }
+  return splitNo(a0.no ?? '').length === 2 ? [id + '-1', id + '-2'] : [id]
+}
+const NB = new Map(site.neighbours.map(n => [n.id, n]))
+const num1 = (s: string) => { const m = /\d+/.exec(s); return m ? +m[0] : NaN }
+/** where each unit of a house sits: a point for its label, and the line of the shared wall */
+export function unitLayout(id: string, b: Book = view): { units: { key: string; c: Pt }[]; wall: [Pt, Pt] | null } {
+  const n = NB.get(id), keys = unitsOf(id, b)
+  if (!n || keys.length < 2) return { units: [{ key: id, c: n ? n.c : [0, 0] }], wall: null }
+  // the long axis of the footprint: the direction of its longest spread
+  let sxx = 0, sxy = 0, syy = 0
+  for (const q of n.p) { const dx = q[0] - n.c[0], dy = q[1] - n.c[1]; sxx += dx * dx; sxy += dx * dy; syy += dy * dy }
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ax = Math.cos(th), ay = Math.sin(th)
+  let L = 0, W = 0
+  for (const q of n.p) { const dx = q[0] - n.c[0], dy = q[1] - n.c[1]; L = Math.max(L, Math.abs(dx * ax + dy * ay)); W = Math.max(W, Math.abs(-dx * ay + dy * ax)) }
+  // the neighbour on the same street with the nearest different number says which way the numbers rise
+  const me = addressOf(keys[1], b), mine = num1(me.no)
+  let sign = 1, bd = 70
+  for (const o of site.neighbours) {
+    if (o.id === id || o.public) continue
+    const a = addressOf(o.id, b), v = num1(a.no)
+    if (a.street !== me.street || !isFinite(v) || !isFinite(mine) || v === mine) continue
+    const d = Math.hypot(o.c[0] - n.c[0], o.c[1] - n.c[1])
+    if (d < bd) { bd = d; const along = (o.c[0] - n.c[0]) * ax + (o.c[1] - n.c[1]) * ay; sign = (v > mine ? 1 : -1) * (along >= 0 ? 1 : -1) }
+  }
+  const at = (k: number): Pt => [n.c[0] + ax * L * 0.5 * k, n.c[1] + ay * L * 0.5 * k]
+  return { units: [{ key: keys[0], c: at(-sign) }, { key: keys[1], c: at(sign) }], wall: [[n.c[0] - ay * W, n.c[1] + ax * W], [n.c[0] + ay * W, n.c[1] - ax * W]] }
+}
+
 /* ---- what the resident typed: kept on the device, and in the cloud under the device's private key ---- */
 let book: Book = {}
 try { book = JSON.parse(localStorage.getItem('haradar.addr') ?? '{}') } catch { /* ignore */ }
@@ -77,8 +124,9 @@ export function setAddr(id: string, a: Addr) {
     const p: Record<string, string> = {}
     for (const [k, v0] of Object.entries(a)) {
       let v = (v0 ?? '').toString()
-      if (k === 'no' && v === (BAKED[id]?.no ?? '')) v = ''
-      if (k === 'street' && v === (BAKED[id]?.street ?? STREET.get(id))) v = ''
+      const d = defOf(id, view)
+      if (k === 'no' && v === d.no) v = ''
+      if (k === 'street' && v === d.street) v = ''
       p[k] = v
     }
     pending[id] = { ...pending[id], ...p }; patchInto(shared, id, p); emit()
@@ -86,16 +134,20 @@ export function setAddr(id: string, a: Addr) {
     return
   }
   const cur: Addr = { ...book[id], ...a }
-  if (!cur.no || cur.no === BAKED[id]?.no) delete cur.no
+  const d0 = defOf(id, view)
+  if (!cur.no || cur.no === d0.no) delete cur.no
   for (const k of RES_FIELDS) if (!cur[k]) delete cur[k]
-  if (!cur.street || cur.street === (BAKED[id]?.street ?? STREET.get(id))) delete cur.street
+  if (!cur.street || cur.street === d0.street) delete cur.street
   if (Object.keys(cur).length) book[id] = cur; else delete book[id]
   try { localStorage.setItem('haradar.addr', JSON.stringify(book)) } catch { /* ignore */ }
   emit(); clearTimeout(timer); timer = setTimeout(() => { saveDoc('addresses', book).catch(() => {}) }, 900)
 }
 export function addressOf(id: string, b: Book = view): { street: string; no: string; text: string; known: boolean } {
-  const a = { ...BAKED[id], ...b[id] }
-  const street = a.street || STREET.get(id) || '', no = a.no ?? ''
+  const d = defOf(id, b), o = b[id] ?? {}
+  const street = o.street || d.street
+  let no = o.no ?? d.no
+  // a two-family house, asked about as one building: both numbers, as its units now read
+  if (!id.includes('-')) { const parts = splitNo(no); if (parts.length === 2) no = parts.map((p, i) => b[`${id}-${i + 1}`]?.no ?? p).join('-') }
   return { street, no, text: no ? `${street} ${no}` : street, known: !!no }
 }
 /** re-renders the caller whenever an address is typed anywhere on the page */
