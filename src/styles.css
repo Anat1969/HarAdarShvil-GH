@@ -436,3 +436,10 @@ table.cmp td.alt { background: rgba(43,43,40,.06); font-weight: 600; }
 .hsearch input:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
 .hsearch .press { padding: 5px 10px; font-size: 13px; }
 table.st th .sortbtn { white-space: normal; }
+/* playing with the alternative, under its 3D model */
+.play { background: var(--rule-soft); padding: 10px 12px; gap: 8px; }
+.play .stat .v { font-size: 26px; }
+.play .stat { padding: 8px 10px; }
+/* the model leaves room under it for the play controls, so that both are seen together */
+.alt3d { aspect-ratio: auto; height: clamp(300px, 46vh, 560px); }
+.play .stats { gap: 6px; } .play .stat .t { font-size: 12px; }

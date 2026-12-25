@@ -33,6 +33,20 @@ export const altBuildings: (Building & { cluster: string })[] = altRaw.buildings
 export const altParts: Part[] = altBuildings.flatMap(b => b.parts)
 export const ALT_CLUSTERS = Object.keys(altRaw.labels).sort()
 
+/* ---- playing with the alternative: a "what if" on top of the drawn layout. It is never the alternative as it was drawn:
+ * the page marks every figure that comes from it as a game, and one press returns to the sheets. ---- */
+export interface AltPlay { off: string[]; floors: number }
+export const ALT_DRAWN: AltPlay = { off: [], floors: 2 }
+export const isDrawn = (p: AltPlay) => !p.off.length && p.floors === 2
+/** the buildings that stand in a play: whole clusters removed, and every building with the chosen number of storeys of 3.20 m under the same roof */
+export function altPlayBuildings(p: AltPlay): (Building & { cluster: string })[] {
+  const roof = ALT_LEVELS.ridge - ALT_EAVE
+  return altBuildings.filter(b => !p.off.includes(b.cluster)).map(b => {
+    const eave = b.level0 + ALT_LEVELS.floor1 * p.floors, top = eave + roof
+    return { ...b, above: p.floors, floors: p.floors + 1, hmax: top - b.level0, eave, top, parts: [{ p: b.p, z0: b.base, z1: (eave + top) / 2 }] }
+  })
+}
+
 const area = (p: Pt[]) => Math.abs(p.reduce((s, q, i) => s + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2
 
 export interface AltAdjacent { n: Neighbour; b: (typeof altBuildings)[number]; d: number; a: Pt; b2: Pt; toEdge: number; rise: number }

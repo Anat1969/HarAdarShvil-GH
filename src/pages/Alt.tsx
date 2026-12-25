@@ -4,10 +4,11 @@ import Section from '../ui/Section'
 import { ALT_LAYERS } from '../ui/altDraw'
 import { HouseName, houseText, focusRow, HouseSearch, useHouseSearch } from '../ui/House'
 import { useAddresses } from '../lib/address'
-import { altAdjacent, altRaw, altBuildings, ALT_METRICS, ALT_DOCS, ALT_CLUSTERS, ALT_TRAFFIC, type AltAdjacent, type Metric } from '../lib/alt'
+import { altAdjacent, altRaw, altBuildings, ALT_METRICS, ALT_DOCS, ALT_CLUSTERS, ALT_TRAFFIC, ALT_DRAWN, isDrawn, altPlayBuildings, type AltPlay, type AltAdjacent, type Metric } from '../lib/alt'
 import { loadClimate, solveFlow, sampleFlow, flowStats, houseWind, prevailing, DIR16, type Climate } from '../lib/wind'
 import { dayTable, HOUR_W, type DayInput } from '../lib/traffic'
-import { analyse } from '../lib/shadow'
+import { analyse, dayFor } from '../lib/shadow'
+import { polyDist } from '../lib/site'
 import { centroid, houseNo, sideOf, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import { useLocal } from '../lib/route'
@@ -52,6 +53,8 @@ export default function Alt() {
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: 'd', dir: 1 })
   const [hour, setHour] = useState(14)
   const [month, setMonth] = useState(12)
+  // playing with the alternative in the 3D model: clusters taken out, another number of storeys. Never the alternative as drawn.
+  const [play, setPlay] = useState<AltPlay>(ALT_DRAWN)
   const box = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const sc = useRef<SiteScene | null>(null)
@@ -72,13 +75,13 @@ export default function Alt() {
     let dead = false
     import('../three/scene').then(({ SiteScene }) => {
       if (dead || !host.current) return
-      const s = new SiteScene(host.current, { scenario: 'alt', month, day: 21, hour, ground: 'sat', wind: false, windFrom: 270, traffic: false, carsPerHour: 0, labels: true, home: home?.id ?? null, homeText: home && !home.public ? houseText(home.id) : '' })
+      const s = new SiteScene(host.current, { scenario: 'alt', month, day: 21, hour, ground: 'sat', wind: false, windFrom: 270, traffic: false, carsPerHour: 0, labels: true, altPlay: play, home: home?.id ?? null, homeText: home && !home.public ? houseText(home.id) : '' })
       sc.current = s; s.onPick = id => setHome(id); s.setView('alt', true)
     })
     return () => { dead = true; sc.current?.dispose(); sc.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
-  useEffect(() => { sc.current?.set({ hour, month, home: home?.id ?? null, homeText: home && !home.public ? houseText(home.id) : '' }) }, [hour, month, home])
+  useEffect(() => { sc.current?.set({ hour, month, altPlay: play, home: home?.id ?? null, homeText: home && !home.public ? houseText(home.id) : '' }) }, [hour, month, home, play])
 
   const pickHouse = (id: string) => { setHome(id); setTab('houses'); setTimeout(() => focusRow(box.current, id), 60) }
   const onPoint = (x: number, y: number) => {
@@ -89,6 +92,18 @@ export default function Alt() {
     for (const a of altAdjacent) { const d = Math.hypot(a.n.c[0] - x, a.n.c[1] - y); if (d < bd) { bd = d; id = a.n.id } }
     if (id) pickHouse(id); else setCluster(null)
   }
+  // the figures of a play, by the same engines: distance between outlines, height above the ground of the house, sun on 21 December
+  const game = useMemo(() => {
+    const bs = altPlayBuildings(play), parts = bs.flatMap(b => b.parts)
+    const of = (n: (typeof altAdjacent)[number]['n']) => {
+      let d = Infinity, top = 0
+      for (const b of bs) { const r = polyDist(n.p, b.p).d; if (r < d) { d = r; top = b.top } }
+      return { d, rise: top - n.ground, sun: bs.length ? dayFor(n, 12, 21, parts, 2).lost : 0 }
+    }
+    const all = altAdjacent.map(a => of(a.n))
+    return { units: bs.length * 2, buildings: bs.length, of, sunAll: all.reduce((t, x) => t + x.sun, 0), near30: all.filter(x => x.d < 30).length, trips: Math.round(bs.length * 2 * ALT_TRAFFIC.daily), ridge: bs.length ? bs[0].hmax : 0 }
+  }, [play])
+  const drawn = isDrawn(play), mine = game.of(sel.n)
   const cl = cluster ? { b: altBuildings.filter(b => b.cluster === cluster), near: altAdjacent.filter(a => a.b.cluster === cluster) } : null
   const known = ALT_METRICS.filter(m => m.level !== 'missing'), missing = ALT_METRICS.filter(m => m.level === 'missing')
   const groups = [...new Set(known.map(m => m.group))]
@@ -156,6 +171,20 @@ export default function Alt() {
               <span className="clock num">{hm(hour)}</span>
               <input className="grow" type="range" min={6} max={19} step={0.25} value={hour} onChange={e => setHour(+e.target.value)} aria-label="שעה ביום" />
               <div className="chips">{SEASONS.map(([m, l]) => <button key={m} className="chip" aria-pressed={month === m} onClick={() => setMonth(m)}>{l}</button>)}</div>
+            </div>
+            <div className="play stack">
+              <div className="row"><b>לשחק עם החלופה</b>{drawn ? <span className="tag fact">כפי ששורטטה</span> : <><span className="tag assumed">תרחיש משחק, לא החלופה שהוגשה</span><button className="press" onClick={() => setPlay(ALT_DRAWN)}>חזרה לחלופה כפי ששורטטה</button></>}</div>
+              <div className="row"><span className="small">מקבצים:</span><div className="chips">{ALT_CLUSTERS.map(k => <button key={k} className="chip" aria-pressed={!play.off.includes(k)} title={play.off.includes(k) ? 'החזרת המקבץ' : 'הסרת המקבץ, 8 דירות'} onClick={() => setPlay(p => ({ ...p, off: p.off.includes(k) ? p.off.filter(x => x !== k) : [...p.off, k] }))}>{k}</button>)}</div></div>
+              <div className="row"><span className="small">קומות מעל הקרקע:</span><div className="chips">{[1, 2, 3].map(f => <button key={f} className="chip" aria-pressed={play.floors === f} onClick={() => setPlay(p => ({ ...p, floors: f }))}>{f}</button>)}</div>
+                <span className="small">מבט:</span><div className="chips"><button className="chip" onClick={() => sc.current?.setView('alt')}>מלמעלה</button><button className="chip" onClick={() => sc.current?.viewFrom(sel.n)} title={'מבט מהבית הנבחר: ' + houseText(sel.n.id)}>מהבית הנבחר</button></div></div>
+              <div className="stats" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))' }}>
+                <div className="stat"><span className="v">{game.units}</span><div className="t">יחידות דיור ב-{game.buildings} מבנים</div></div>
+                <div className="stat"><span className="v">{game.ridge.toFixed(1)}</span><div className="t">מ' גובה הרכס מעל הכניסה</div></div>
+                <div className="stat"><span className="v">{game.sunAll.toFixed(1)}</span><div className="t">שעות שמש שנלקחות מ-{altAdjacent.length} הבתים, 21 בדצמבר</div></div>
+                <div className="stat"><span className="v">{game.trips}</span><div className="t">נסיעות ביממה <span className="tag assumed">הנחה</span></div></div>
+              </div>
+              <p className="small"><b>{houseText(sel.n.id)}:</b> {game.buildings ? <>המבנה הקרוב במרחק <b className="num">{mine.d.toFixed(1)}</b> מ', ראשו <b className="num">{mine.rise.toFixed(1)}</b> מ' מעל קרקע הבית, ושמש שנלקחת <b className="num">{mine.sun.toFixed(1)}</b> שעות ב-21 בדצמבר.</> : 'לא נשאר מבנה בתרחיש.'} <span className="tag computed">חישוב</span> לחיצה על בית במודל בוחרת אותו. גרירה מסובבת, גלגלת מקרבת.</p>
+              {!drawn && <p className="small">המשחק משנה רק את מה שמוצג כאן. <b>נתוני החלופה, הטבלאות ודף ההשוואה נשארים לפי הגיליונות.</b> קומה נוספת היא 3.20 מ', מתחת לאותו גג.</p>}
             </div>
             <p className="small">אותו מודל של דף המודל: אותה קרקע, אותם בתים קיימים ואותה שמש, והפעם עם מבני החלופה בלבד. גובה הרכס 9.00 מ' מעל מפלס הכניסה <span className="tag fact">גיליון 02</span>. מפלס הכניסה עצמו לא ניתן, ולכן כל מבנה הונח על הקרקע הקיימת במרכזו <span className="tag assumed">הנחה</span>. מבנה הקהילה מוצג כתכסית בלבד, כי גובהו לא צוין.</p>
           </>}
