@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TrafficSim } from '../lib/traffic'
 import { site, ground, centroid, toLonLat, type Pt, type Part, type Neighbour } from '../lib/site'
-import { altBuildings, altRaw } from '../lib/alt'
+import { altRaw, altPlayBuildings, ALT_DRAWN, type AltPlay } from '../lib/alt'
 import { drawAlt } from '../ui/altDraw'
 import { sunAt, israelTime } from '../lib/sun'
 import { solveFlow, sampleFlow, type Flow } from '../lib/wind'
@@ -19,6 +19,8 @@ export interface SceneState {
   /** the address of the chosen house, shown above it; and the addresses of the houses beside the plan, shown with the other labels */
   homeText?: string
   addr?: Record<string, string>
+  /** a play with the alternative: clusters removed, another number of storeys. Absent: the alternative as drawn */
+  altPlay?: AltPlay
 }
 export const VIEWS = [
   { id: 'air', label: 'מבט על', pos: [-170, -250, 190], look: [0, 15, 12] },
@@ -201,6 +203,8 @@ export class SiteScene {
   private gProposed = new THREE.Group()
   private gEnvelope = new THREE.Group()
   private gAlt = new THREE.Group()
+  private altPlaster?: THREE.MeshStandardMaterial
+  private altTile?: THREE.MeshStandardMaterial
   private gRoad = new THREE.Group()
   private gCars = new THREE.Group()
   private gWind = new THREE.Group()
@@ -421,10 +425,12 @@ export class SiteScene {
   }
   /** the 32 two-family buildings of the alternative: walls to the eave and a pitched roof to the ridge of the section (+9.00) */
   private buildAlt() {
-    const plaster = new THREE.MeshStandardMaterial({ color: 0xf3f0e6, roughness: 0.9, side: THREE.DoubleSide }), tile = new THREE.MeshStandardMaterial({ color: 0xa5563c, roughness: 0.9, side: THREE.DoubleSide })
-    for (const b of altBuildings) {
+    for (const o of [...this.gAlt.children]) { this.gAlt.remove(o); (o as THREE.Mesh).geometry?.dispose() }
+    this.altPlaster ??= new THREE.MeshStandardMaterial({ color: 0xf3f0e6, roughness: 0.9, side: THREE.DoubleSide })
+    this.altTile ??= new THREE.MeshStandardMaterial({ color: 0xa5563c, roughness: 0.9, side: THREE.DoubleSide })
+    for (const b of altPlayBuildings(this.state?.altPlay ?? ALT_DRAWN)) {
       const p = ccw(b.p)
-      const w = new THREE.Mesh(wallGeometry(p, b.base, b.eave!), plaster), r = new THREE.Mesh(hipRoof(p, b.eave!, b.top - b.eave!), tile)
+      const w = new THREE.Mesh(wallGeometry(p, b.base, b.eave!), this.altPlaster), r = new THREE.Mesh(hipRoof(p, b.eave!, b.top - b.eave!), this.altTile)
       w.castShadow = r.castShadow = true; w.receiveShadow = true; this.gAlt.add(w, r)
     }
   }
@@ -499,6 +505,7 @@ export class SiteScene {
     const prev = this.state
     this.state = { ...prev, ...patch }
     if (prev.scenario !== this.state.scenario || prev.ground !== this.state.ground) this.drawGround()
+    if (JSON.stringify(prev.altPlay ?? null) !== JSON.stringify(this.state.altPlay ?? null)) this.buildAlt()
     this.apply()
   }
   private apply() {
@@ -510,6 +517,8 @@ export class SiteScene {
     this.gCars.visible = s.traffic && s.scenario !== 'existing' && s.scenario !== 'alt'
     this.gWind.visible = s.wind
     for (const l of this.labels) l.el.style.display = s.labels && (l.group === 'always' || (l.group === 'alt' ? s.scenario === 'alt' : s.scenario !== 'existing' && s.scenario !== 'alt')) ? '' : 'none'
+    // a cluster that was taken out of the play loses its label
+    for (const l of this.labels) if (l.group === 'alt' && s.altPlay?.off.some(k => l.el.textContent?.startsWith(`מקבץ ${k} `))) l.el.style.display = 'none'
     for (const l of this.labels) if (l.id) { const t = l.id === s.home ? '' : s.addr?.[l.id] ?? ''; l.el.textContent = t; if (!t) l.el.style.display = 'none' }
     // sun
     const sun = sunAt(israelTime(s.month, s.day, s.hour))
