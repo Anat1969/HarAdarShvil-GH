@@ -37,7 +37,7 @@ export function AddressBox({ id }: { id: string }) {
 /** The chosen house, by address, with the way to the same house on every other screen. The choice is kept on the device, so each screen opens on it. */
 export function HouseLinks({ id, here, children }: { id: string; here: 'sections' | 'shade' | 'wind' | 'model' | 'streets'; children?: React.ReactNode }) {
   useAddresses()
-  const L: [string, string][] = [['streets', 'כתובות ודיירים'], ['sections', 'חתך'], ['shade', 'צל'], ['wind', 'רוח'], ['model', 'מודל תלת ממדי']]
+  const L: [string, string][] = [['streets', 'כתובות ודיירים'], ['sections', 'חתך'], ['shade', 'צל'], ['wind', 'רוח'], ['model', 'מודל תלת ממדי'], ['objection', 'מכתב אישי']]
   return (
     <p className="small picked"><b>{houseText(id)}</b>{children ? <>: {children}</> : null} <span className="hlinks">אותו בית ב: {L.filter(l => l[0] !== here).map(([r, l]) => <a key={r} href={'#/' + r}>{l}</a>)}</span></p>
   )

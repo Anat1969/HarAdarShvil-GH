@@ -9,6 +9,8 @@ import { useLocal } from '../lib/route'
 import { saveDraft, loadDraft, deviceKey, setDeviceKey } from '../lib/cloud'
 import MicField from '../ui/MicField'
 import PostCard from '../ui/PostCard'
+import { profileOf, personalLetter, valueLetter, reasonsOf, type Who } from '../lib/letter'
+import { useAddresses, unitsOf, addressOf, residentOf } from '../lib/address'
 import { IcoPrint, IcoCopy, IcoDown } from '../icons'
 
 interface Draft { name: string; address: string; phone: string; email: string; role: string; harm: string; group: string; yablonka: string; on: Record<string, boolean>; main: string }
@@ -27,7 +29,7 @@ const emph = (t: string) => {
 }
 const blank = (s: string, what: string) => (s.trim() ? esc(s.trim()) : `<span class="todo">[${what}]</span>`)
 const today = () => new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })
-const DOCS = [['objection', 'כתב התנגדות'], ['affidavit', 'תצהיר'], ['extend', 'בקשת מסמכים והארכה'], ['sign', 'דף חתימות'], ['neighbours', 'הודעה לשכנים'], ['post', 'פוסט לשיתוף']] as const
+const DOCS = [['objection', 'כתב התנגדות'], ['personal', 'מכתב אישי לבית'], ['value', 'ירידת ערך'], ['affidavit', 'תצהיר'], ['extend', 'בקשת מסמכים והארכה'], ['sign', 'דף חתימות'], ['neighbours', 'הודעה לשכנים'], ['post', 'פוסט לשיתוף']] as const
 type DocId = (typeof DOCS)[number][0]
 
 /** the clauses on height, floors, units and building lines, quoted word for word. Checked against the printed instructions on 21.12.2026. */
@@ -152,7 +154,22 @@ export default function Objection() {
     void open; void road; void all
   }, [res, home?.id, rate, d.yablonka])
   const homeLine = home ? `ביתי נמצא כ-${home.dist.toFixed(0)} מטר מגבול התכנית, מצד ${sideOf(home.c)}, ומפלס הקרקע שלו כ-${home.ground.toFixed(0)}+ מטר.` : 'ביתי נמצא בסמוך לתחום התכנית.'
-  const html = useMemo(() => build(doc, d, ctx, homeLine), [doc, d, ctx, homeLine])
+  // the personal letters speak for the family of the marked house: its name and address come from the residents' list when it holds them, and from the form otherwise
+  const book = useAddresses()
+  const [unit, setUnit] = useLocal<string>('haradar.unit', '')
+  const units = home ? unitsOf(home.id, book) : []
+  const ukey = units.includes(unit) ? unit : units[0] ?? ''
+  const prof = useMemo(() => (home ? profileOf(home.id, addressOf(home.id, book).street) : null), [home?.id, book])
+  const who: Who = useMemo(() => {
+    const r = ukey ? residentOf(ukey, book) : {}, a = ukey ? addressOf(ukey, book) : null
+    const fam = (r.family ?? '').trim(), own = (r.owner ?? '').trim()
+    const name = fam ? (own ? `${own} ${fam}` : `משפחת ${fam}`) : own ? (own.includes(' ') ? own : `משפחת ${own}`) : d.name
+    return { name, address: a?.known ? a.text : d.address, phone: r.phone || d.phone, plot: r.plot, built: r.built }
+  }, [ukey, book, d.name, d.address, d.phone])
+  const personal = doc === 'personal' || doc === 'value'
+  const html = useMemo(() => !personal ? build(doc, d, ctx, homeLine)
+    : !prof ? '<p class="todo">כדי להפיק מכתב אישי מסמנים קודם את הבית: בדף "רחובות גובלים" לוחצים על השורה שלו, או על הבית במפת הצל.</p>'
+    : doc === 'personal' ? personalLetter(who, prof, today()) : valueLetter(who, prof, today()), [doc, d, ctx, homeLine, prof, who, personal])
   useEffect(() => { if (paper.current) paper.current.innerHTML = html }, [html])
 
   // cloud: load once, then save two seconds after the last change
@@ -182,7 +199,7 @@ export default function Objection() {
     const body = `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${paper.current?.innerHTML ?? ''}</body></html>`
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['\ufeff', body], { type: 'application/msword' }))
-    a.download = `${DOCS.find(x => x[0] === doc)![1]} ${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+    a.download = `${DOCS.find(x => x[0] === doc)![1]} ${personal && who.address ? who.address + ' ' : ''}${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
   const nOn = ARGS.filter(a => (d.on[a.id] ?? a.on) && a.body(ctx).length > 0).length
   const missing = [!d.name.trim() && 'שם', !d.address.trim() && 'כתובת', !home && 'סימון הבית במפה'].filter(Boolean)
@@ -234,7 +251,8 @@ export default function Objection() {
             <button className="press" onClick={both} title="הורדת כתב ההתנגדות והפוסט יחד"><IcoDown />המכתב והפוסט</button>
             <button className="press" onClick={() => window.print()} title="הדפסה או שמירה כ-PDF"><IcoPrint />PDF</button>
           </div>
-          {(msg || missing.length > 0) && <div className="small noprint">{msg || <>חסר: {missing.join(', ')}. המקומות החסרים מסומנים בצהוב במסמך.</>}</div>}
+          {personal && prof && <div className="small picked noprint">המכתב נבנה לבית <b>{who.address || 'שסומן'}</b>{who.name && <>, {who.name}</>}: <b className="num">{reasonsOf(prof).length}</b> נימוקים שנגזרים מהמיקום שלו. {units.length > 1 && <span className="chips" style={{ display: 'inline-flex' }}>{units.map(k => <button key={k} className="chip" aria-pressed={k === ukey} onClick={() => setUnit(k)}>{addressOf(k, book).no}</button>)}</span>} לבית אחר: <a href="#/streets">בוחרים שורה ברחובות גובלים</a>.</div>}
+          {(msg || missing.length > 0) && !personal && <div className="small noprint">{msg || <>חסר: {missing.join(', ')}. המקומות החסרים מסומנים בצהוב במסמך.</>}</div>}
           <div ref={paper} className="paper" contentEditable suppressContentEditableWarning dir="rtl" lang="he" aria-label="המסמך, ניתן לעריכה" />
           {doc === 'post' && <div className="noprint"><PostCard data={{
             kicker: `תכנית ${PLAN.number} · ${PLAN.nickname} · הר אדר`,

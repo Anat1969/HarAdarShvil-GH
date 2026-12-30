@@ -23,6 +23,15 @@ const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'
     const ok = paper.includes('בדיקה') && paper.includes('214-3-30') && paper.includes('הסעדים המבוקשים')
     if (!ok) fail++
     console.log(ok ? 'ok  ' : 'FAIL', vp.width, 'objection document')
+    // the personal letters of one marked house: its own figures, and no figure of another house
+    await p.evaluate(() => localStorage.setItem('haradar.home', JSON.stringify('759960588'))); await p.reload(); await p.waitForTimeout(1200)
+    for (const [chip, text] of [['מכתב אישי לבית', 'הנתון:'], ['ירידת ערך', 'הפרמטרים השמאיים']]) {
+      await p.click(`button.chip:has-text("${chip}")`); await p.waitForTimeout(500)
+      const t = await p.evaluate(() => document.querySelector('.paper').innerText)
+      const good = t.includes(text) && t.includes('נוף הרים 61') && t.includes('14 מטר מגבול התכנית')
+      if (!good) fail++
+      console.log(good ? 'ok  ' : 'FAIL', vp.width, chip)
+    }
     await p.close()
   }
   await b.close()
