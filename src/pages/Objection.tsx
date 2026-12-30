@@ -169,6 +169,7 @@ export default function Objection() {
   const personal = doc === 'personal' || doc === 'value'
   const html = useMemo(() => !personal ? build(doc, d, ctx, homeLine)
     : !prof ? '<p class="todo">כדי להפיק מכתב אישי מסמנים קודם את הבית: בדף "רחובות גובלים" לוחצים על השורה שלו, או על הבית במפת הצל.</p>'
+    : !who.name.trim() || !who.address.trim() ? '<p class="todo">חסרים שם וכתובת. ממלאים אותם בשורה של הבית בדף "רחובות גובלים", או בשדות "מי מתנגד" שבדף הזה.</p>'
     : doc === 'personal' ? personalLetter(who, prof, today()) : valueLetter(who, prof, today()), [doc, d, ctx, homeLine, prof, who, personal])
   useEffect(() => { if (paper.current) paper.current.innerHTML = html }, [html])
 
