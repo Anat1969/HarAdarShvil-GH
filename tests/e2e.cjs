@@ -28,7 +28,7 @@ const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'
     for (const [chip, text] of [['מכתב אישי לבית', 'הנתון:'], ['ירידת ערך', 'הפגיעה הקבועה']]) {
       await p.click(`button.chip:has-text("${chip}")`); await p.waitForTimeout(500)
       const t = await p.evaluate(() => document.querySelector('.paper').innerText)
-      const good = t.includes(text) && t.includes('נוף הרים 61') && t.includes('14 מטר מגבול התכנית') && /\d+% עד \d+%/.test(t) && !t.includes('[')
+      const good = t.includes(text) && t.includes('נוף הרים 61') && t.includes('14 מטר מגבול התכנית') && /\d+% לפחות/.test(t) && !t.includes('[')
       if (!good) fail++
       console.log(good ? 'ok  ' : 'FAIL', vp.width, chip)
     }
