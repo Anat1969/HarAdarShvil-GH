@@ -167,7 +167,7 @@ export default function Streets() {
                     <colgroup>{[21, 11, 11, 14, 7, 7, 6, 10, 7, 6].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
                     <thead><tr><th aria-sort={sort.k === 'street' || sort.k === 'no' ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>{sb('street', 'רחוב')} {sb('no', 'מספר')}</th>{FIELDS.map(f => th(f[0] as string, f[1]))}{th('foot', 'תכסית, מ"ר', 'שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי')}{th('edge', "עד הקו, מ'")}</tr></thead>
                     <tbody>{list.map(r => (
-                      <tr key={r.key} data-id={r.n.id} data-unit={r.key} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => setHome(r.n.id)}>
+                      <tr key={r.key} data-id={r.n.id} data-unit={r.key} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => { setHome(r.n.id); try { localStorage.setItem('haradar.unit', JSON.stringify(r.key)) } catch { /* ignore */ } }}>
                         <td className="nw" style={{ boxShadow: `inset -4px 0 0 ${colorOf(r.a.street)}` }}>
                           <select className="in" value={r.a.street} onChange={e => setAddr(r.key, { street: e.target.value })} aria-label="רחוב" onClick={e => e.stopPropagation()}>{STREETS.map(s => <option key={s}>{s}</option>)}</select>
                           <input className="in no" value={r.a.no} placeholder="מס'" onChange={e => setAddr(r.key, { no: e.target.value })} aria-label="מספר בית" onClick={e => e.stopPropagation()} />
