@@ -6,6 +6,22 @@ const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'
 ;(async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   let fail = 0
+  // a build that is closed for building shows one notice on every page, and no page of the app; the full run needs a build made with VITE_LOCK=0
+  {
+    const p = await b.newPage(); await p.goto(BASE + '#/streets'); await p.waitForTimeout(1500)
+    if (await p.locator('[data-locked]').count()) {
+      let bad = 0
+      for (const r of ['', 'open', 'streets', 'letters', 'objection', 'model']) {
+        await p.goto(BASE + '#/' + r); await p.waitForTimeout(600)
+        const t = await p.evaluate(() => document.body.innerText)
+        const good = t.includes('חסום לצורכי בנייה') && !(await p.locator('header.bar, table, canvas').count())
+        if (!good) bad++
+        console.log(good ? 'ok  ' : 'FAIL', 'closed', r || 'cover')
+      }
+      await b.close(); process.exit(bad ? 1 : 0)
+    }
+    await p.close()
+  }
   for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const p = await b.newPage({ viewport: vp })
     p.on('pageerror', e => { fail++; console.log('PAGE ERROR', e.message) })
