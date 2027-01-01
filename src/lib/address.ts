@@ -109,6 +109,8 @@ const patchInto = (b: Book, id: string, p: Record<string, string>) => {
 export const isShared = () => !!groupKey() || !!phoneOf()
 /** the holder of the key sees and edits every home */
 export const isAdmin = () => !!groupKey()
+/** the private details of a home are shown to the holder of the key, and to the resident who entered with the phone number of that home */
+export const isMine = (key: string) => isAdmin() || (!!phoneOf() && !!shared[key])
 let lastSync = 0
 export const sharedSyncedAt = () => lastSync
 function pull() {

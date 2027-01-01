@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { IcoDown } from '../icons'
 import MapCanvas from '../ui/MapCanvas'
 import { focusRow, HouseLinks, HouseSearch, useHouseSearch } from '../ui/House'
-import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, isAdmin, refreshShared, sharedSyncedAt, sharedCount, type Addr } from '../lib/address'
+import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, isAdmin, isMine, refreshShared, sharedSyncedAt, sharedCount, type Addr } from '../lib/address'
 import { groupLink, joinGroup, leavePhone } from '../lib/cloud'
 import PhoneGate from '../ui/PhoneGate'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
@@ -82,10 +82,12 @@ export default function Streets() {
   const [copied, setCopied] = useState(false)
   const [paste, setPaste] = useState(''), [got, setGot] = useState<number | null>(null), [linked, setLinked] = useState(false), [join, setJoin] = useState(''), [joinErr, setJoinErr] = useState(false)
   const shared = isShared()
+  // names, phones and areas are private: the holder of the key sees all of them, a resident sees the row of the own home, and anyone else sees addresses only
+  const adm = isAdmin(), cols = adm || shared
   const upload = async (f?: File) => { if (!f) return; try { setGot(importTable(await readXlsx(f))) } catch { setGot(-1) } }
   const box = useRef<HTMLDivElement>(null)
   // one row for each address: a two-family house gives two rows, one for each family
-  const rows = useMemo(() => ROWS.filter(r => all || r.touch).flatMap(r => { const u = unitsOf(r.n.id, book); return u.map(key => ({ ...r, key, duo: u.length > 1, foot: r.foot / u.length, a: addressOf(key, book), res: residentOf(key, book) })) }), [book, all])
+  const rows = useMemo(() => ROWS.filter(r => all || r.touch).flatMap(r => { const u = unitsOf(r.n.id, book); return u.map(key => ({ ...r, key, duo: u.length > 1, foot: r.foot / u.length, a: addressOf(key, book), res: isMine(key) ? residentOf(key, book) : {} as ReturnType<typeof residentOf> })) }), [book, all])
   const streets = useMemo(() => [...new Set(rows.map(r => r.a.street))].sort((a, b) => rows.filter(r => r.a.street === b && r.touch).length - rows.filter(r => r.a.street === a && r.touch).length), [rows])
   const shown = new Set(rows.map(r => r.n.id))
   const filled = rows.filter(r => r.res.family || r.res.owner).length
@@ -108,9 +110,11 @@ export default function Streets() {
           <div className="row">
             <div className="chips"><button className="chip" aria-pressed={!all} onClick={() => setAll(false)}>גובלים בקו הכחול</button><button className="chip" aria-pressed={all} onClick={() => setAll(true)}>כל הבתים, כולל הצד הזוגי</button></div>
             <a className="press primary" href="/docs/residents-form.xlsx" download="טופס-דיירים-רחובות-גובלים.xlsx" title="קובץ אקסל עם כל הכתובות, למילוי על ידי הדיירים: משפחה, בעלים, טלפון, שטחים וכיווני אוויר"><IcoDown />הורדת האקסל לדיירים</a>
+            {adm && <>
             <label className="press" style={{ cursor: 'pointer' }}>העלאת אקסל מלא<input type="file" accept=".xlsx" hidden onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} /></label>
             <button className="press" onClick={copy}>{copied ? 'הועתק' : 'העתקת הטבלה המלאה'}</button>
             {got !== null && <span className="small">{got < 0 ? 'הקובץ לא נקרא. צריך קובץ xlsx.' : `הוזנו ${got} שורות.`}</span>}
+            </>}
           </div>
         </div>
         <div className="ws-map">
@@ -133,7 +137,7 @@ export default function Streets() {
           <div className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="stat"><span className="v">{ROWS.filter(r => r.touch).length}</span><div className="t">בתים גובלים בקו הכחול</div></div>
             <div className="stat"><span className="v">{ROWS.flatMap(r => unitsOf(r.n.id, book)).length}</span><div className="t">כתובות ב-{ROWS.length} בניינים: עד 45 מטר, וכל מבוא הבוסתן</div></div>
-            <div className="stat"><span className="v">{filled}</span><div className="t">שורות שמולא בהן שם</div></div>
+            {adm && <div className="stat"><span className="v">{filled}</span><div className="t">שורות שמולא בהן שם</div></div>}
           </div>
           {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
           {shared && !isAdmin()
@@ -168,15 +172,15 @@ export default function Streets() {
                 <div className="card scroll" style={{ padding: 0 }}>
                   <p className="sortnow">{streets.map(st => <span key={st} style={{ borderInlineStart: `4px solid ${colorOf(st)}`, paddingInlineStart: 5, marginInlineEnd: 10 }}><b>{st}</b> <span className="num">{rows.filter(r => r.a.street === st).length}</span></span>)}שורה לכל כתובת, ממוין לפי <b>{SORTS.find(c => c[0] === sort.k)![1]}</b>, {sort.dir > 0 ? 'מהקטן לגדול' : 'מהגדול לקטן'}.{hs.q && <> מוצגות <b className="num">{list.length}</b> מתוך <span className="num">{rows.length}</span>.</>}</p>
                   <table className="t st">
-                    <colgroup>{[21, 11, 11, 14, 7, 7, 6, 10, 7, 6].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
-                    <thead><tr><th aria-sort={sort.k === 'street' || sort.k === 'no' ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>{sb('street', 'רחוב')} {sb('no', 'מספר')}</th>{FIELDS.map(f => th(f[0] as string, f[1]))}{th('foot', 'תכסית, מ"ר', 'שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי')}{th('edge', "עד הקו, מ'")}</tr></thead>
+                    <colgroup>{(cols ? [21, 11, 11, 14, 7, 7, 6, 10, 7, 6] : [52, 24, 24]).map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
+                    <thead><tr><th aria-sort={sort.k === 'street' || sort.k === 'no' ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>{sb('street', 'רחוב')} {sb('no', 'מספר')}</th>{cols && FIELDS.map(f => th(f[0] as string, f[1]))}{th('foot', 'תכסית, מ"ר', 'שטח קו המתאר של הבית לפי המיפוי. לא שטח בנוי')}{th('edge', "עד הקו, מ'")}</tr></thead>
                     <tbody>{list.map(r => (
                       <tr key={r.key} data-id={r.n.id} data-unit={r.key} className={(home?.id === r.n.id ? 'sel' : '') + (r.touch ? '' : ' dim2')} onClick={() => { setHome(r.n.id); try { localStorage.setItem('haradar.unit', JSON.stringify(r.key)) } catch { /* ignore */ } }}>
                         <td className="nw" style={{ boxShadow: `inset -4px 0 0 ${colorOf(r.a.street)}` }}>
-                          <select className="in" value={r.a.street} onChange={e => setAddr(r.key, { street: e.target.value })} aria-label="רחוב" onClick={e => e.stopPropagation()}>{STREETS.map(s => <option key={s}>{s}</option>)}</select>
-                          <input className="in no" value={r.a.no} placeholder="מס'" onChange={e => setAddr(r.key, { no: e.target.value })} aria-label="מספר בית" onClick={e => e.stopPropagation()} />
+                          <select className="in" value={r.a.street} onChange={e => setAddr(r.key, { street: e.target.value })} aria-label="רחוב" disabled={!adm} onClick={e => e.stopPropagation()}>{STREETS.map(s => <option key={s}>{s}</option>)}</select>
+                          <input className="in no" value={r.a.no} placeholder="מס'" onChange={e => setAddr(r.key, { no: e.target.value })} aria-label="מספר בית" readOnly={!adm} onClick={e => e.stopPropagation()} />
                         </td>
-                        {FIELDS.map(f => <td key={f[0]}><input className="in" value={r.res[f[0]] ?? ''} placeholder={f[2]} onChange={e => setAddr(r.key, { [f[0]]: e.target.value })} aria-label={f[1]} onClick={e => e.stopPropagation()} /></td>)}
+                        {cols && FIELDS.map(f => !isMine(r.key) ? <td key={f[0]} /> : <td key={f[0]}><input className="in" disabled={!adm && f[0] === 'phone'} value={r.res[f[0]] ?? ''} placeholder={f[2]} onChange={e => setAddr(r.key, { [f[0]]: e.target.value })} aria-label={f[1]} onClick={e => e.stopPropagation()} /></td>)}
                         <td className="num nw" title={(r.duo ? 'חצי מתכסית הבניין הדו משפחתי. ' : '') + 'מ' + sideOf(r.n.c) + ' לתוכנית'}>{Math.round(r.foot)}</td>
                         <td className="num nw"><b>{r.edge.toFixed(1)}</b></td>
                       </tr>))}</tbody>
@@ -186,12 +190,12 @@ export default function Streets() {
               )
             })()}
           </div>
-          <details className="card" style={{ padding: '10px 14px' }}>
+          {adm && <details className="card" style={{ padding: '10px 14px' }}>
             <summary><b>הזנה בהדבקה, במקום העלאת קובץ</b></summary>
             <p className="small">מסמנים באקסל את השורות המלאות, כולל העמודה הראשונה (מזהה), מעתיקים ומדביקים כאן. רק תאים מלאים נכנסים, ושום דבר לא נמחק.</p>
             <textarea className="in" style={{ width: '100%', minHeight: 70, border: '1px solid #d9d6cb' }} value={paste} onChange={e => setPaste(e.target.value)} aria-label="הדבקה מהאקסל" />
             <div className="row"><button className="press" onClick={() => { setGot(importTable(paste.split(/\r?\n/).map(l => l.split('\t')))); setPaste('') }}>הזנה לטבלה</button></div>
-          </details>
+          </details>}
           <p className="small"><b>מה מולא מהאפליקציה:</b> רחוב ומספר <span className="tag reading">מפת המועצה</span>, תכסית הבית לפי OpenStreetMap <span className="tag computed">חישוב</span>, המרחק מהקו הכחול <span className="tag computed">חישוב, דיוק כ-2 מ'</span>, והצד של התוכנית שבו הבית עומד. <b>מה לא ידוע לאפליקציה:</b> שם המשפחה והבעלים, שטח המגרש, השטח הבנוי, שטח הדירה וכיווני האוויר. אלה לא הושלמו בהערכה. תכסית אינה שטח בנוי: היא שטח קו המתאר של הבית במבט מלמעלה.</p>
         </div>
       </div>
