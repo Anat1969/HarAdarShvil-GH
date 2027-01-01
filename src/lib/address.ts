@@ -181,3 +181,9 @@ export function useAddresses(): Book { return useSyncExternalStore(f => { subs.a
 export const residentOf = (id: string, b: Book = view): Addr => b[id] ?? {}
 export const typedBook = () => view
 export const typedCount = () => Object.values(book).filter(a => a.no).length
+/** the name, the address and the details that the letters of one home carry, as the residents' list holds them. The name is empty when nobody typed one. */
+export function whoOf(key: string, b: Book = view): { name: string; address: string; phone: string; plot?: string; built?: string } {
+  const r = b[key] ?? {}, a = addressOf(key, b), fam = (r.family ?? '').trim(), own = (r.owner ?? '').trim()
+  const name = fam ? (own ? `${own} ${fam}` : `משפחת ${fam}`) : own ? (own.includes(' ') ? own : `משפחת ${own}`) : ''
+  return { name, address: a.known ? a.text : '', phone: r.phone ?? '', plot: r.plot, built: r.built }
+}

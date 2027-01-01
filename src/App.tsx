@@ -16,6 +16,7 @@ import Horaot from './pages/Horaot'
 import Alt from './pages/Alt'
 import Streets from './pages/Streets'
 import Compare from './pages/Compare'
+import Letters from './pages/Letters'
 
 const Model = lazy(() => import('./pages/Model'))
 declare const __SHA__: string
@@ -33,6 +34,7 @@ const NAV = [
   { href: '/compare', label: 'השוואה', icon: <IcoCompare /> },
   { href: '/horaot', label: 'הוראות התב"ע', icon: <IcoLaw /> },
   { href: '/objection', label: 'התנגדות', icon: <IcoDoc /> },
+  { href: '/letters', label: 'מכתבים', icon: <IcoDoc /> },
   { href: '/reply', label: 'מענה', icon: <IcoReply /> },
   { href: '/sources', label: 'מקורות', icon: <IcoSource /> },
 ]
@@ -66,6 +68,7 @@ export default function App() {
       {path === '/facilities' && <Facilities />}
       {path === '/horaot' && <Horaot />}
       {path === '/objection' && <Objection />}
+      {path === '/letters' && <Letters />}
       {path === '/reply' && <Reply />}
       {path === '/sources' && <Sources />}
       {!['/', '/model'].includes(path) && <footer className="page foot" style={{ paddingTop: 0 }}><span>תוכנית 214-3-30, הר אדר. כל מספר מסומן במקורו: עובדה, חישוב, פרשנות או הנחה.</span><span className="num">גרסה {__SHA__}</span></footer>}
