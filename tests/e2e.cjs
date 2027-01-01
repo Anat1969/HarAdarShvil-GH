@@ -25,12 +25,28 @@ const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'
     console.log(ok ? 'ok  ' : 'FAIL', vp.width, 'objection document')
     // the personal letters of one marked house: its own figures, and no figure of another house
     await p.evaluate(() => localStorage.setItem('haradar.home', JSON.stringify('759960588'))); await p.reload(); await p.waitForTimeout(1200)
-    for (const [chip, text] of [['מכתב אישי לבית', 'הנתון:'], ['ירידת ערך', 'הפגיעה הקבועה']]) {
+    for (const [chip, text] of [['מכתב אישי לבית', 'רמת הידע'], ['ירידת ערך', 'אינה חוות דעת']]) {
       await p.click(`button.chip:has-text("${chip}")`); await p.waitForTimeout(500)
       const t = await p.evaluate(() => document.querySelector('.paper').innerText)
       const good = t.includes(text) && t.includes('נוף הרים 61') && t.includes('14 מטר מגבול התכנית') && /\d+% לפחות/.test(t) && !t.includes('[')
       if (!good) fail++
       console.log(good ? 'ok  ' : 'FAIL', vp.width, chip)
+    }
+    // the download is a real Word file (a zip that holds word/document.xml), not an HTML page under another name
+    {
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button.press:has-text("Word")')])
+      const buf = require('fs').readFileSync(await dl.path())
+      const good = buf[0] === 0x50 && buf[1] === 0x4b && buf.includes('word/document.xml')
+      if (!good) fail++
+      console.log(good ? 'ok  ' : 'FAIL', vp.width, 'word file')
+    }
+    // the letters of the families open only from the private link of the group: without it the page shows no name
+    await p.goto(BASE + '#/letters'); await p.waitForTimeout(700)
+    {
+      const t = await p.evaluate(() => document.querySelector('main').innerText)
+      const good = t.includes('הקישור הפרטי') && !t.includes('מבוא הבוסתן')
+      if (!good) fail++
+      console.log(good ? 'ok  ' : 'FAIL', vp.width, 'letters page without the link')
     }
     await p.close()
   }

@@ -9,8 +9,9 @@ import { useLocal } from '../lib/route'
 import { saveDraft, loadDraft, deviceKey, setDeviceKey } from '../lib/cloud'
 import MicField from '../ui/MicField'
 import PostCard from '../ui/PostCard'
-import { profileOf, personalLetter, valueLetter, reasonsOf, type Who } from '../lib/letter'
-import { useAddresses, unitsOf, addressOf, residentOf } from '../lib/address'
+import { profileOf, personalLetter, valueLetter, reasonsOf, letterStyle, type Who } from '../lib/letter'
+import { saveDocx } from '../lib/docx'
+import { useAddresses, unitsOf, addressOf, whoOf } from '../lib/address'
 import { IcoPrint, IcoCopy, IcoDown } from '../icons'
 
 interface Draft { name: string; address: string; phone: string; email: string; role: string; harm: string; group: string; yablonka: string; on: Record<string, boolean>; main: string }
@@ -161,16 +162,14 @@ export default function Objection() {
   const ukey = units.includes(unit) ? unit : units[0] ?? ''
   const prof = useMemo(() => (home ? profileOf(home.id, addressOf(home.id, book).street) : null), [home?.id, book])
   const who: Who = useMemo(() => {
-    const r = ukey ? residentOf(ukey, book) : {}, a = ukey ? addressOf(ukey, book) : null
-    const fam = (r.family ?? '').trim(), own = (r.owner ?? '').trim()
-    const name = fam ? (own ? `${own} ${fam}` : `משפחת ${fam}`) : own ? (own.includes(' ') ? own : `משפחת ${own}`) : d.name
-    return { name, address: a?.known ? a.text : d.address, phone: r.phone || d.phone, plot: r.plot, built: r.built }
+    const r = ukey ? whoOf(ukey, book) : null
+    return { name: r?.name || d.name, address: r?.address || d.address, phone: r?.phone || d.phone, plot: r?.plot, built: r?.built }
   }, [ukey, book, d.name, d.address, d.phone])
   const personal = doc === 'personal' || doc === 'value'
   const html = useMemo(() => !personal ? build(doc, d, ctx, homeLine)
     : !prof ? '<p class="todo">כדי להפיק מכתב אישי מסמנים קודם את הבית: בדף "רחובות גובלים" לוחצים על השורה שלו, או על הבית במפת הצל.</p>'
     : !who.name.trim() || !who.address.trim() ? '<p class="todo">חסרים שם וכתובת. ממלאים אותם בשורה של הבית בדף "רחובות גובלים", או בשדות "מי מתנגד" שבדף הזה.</p>'
-    : doc === 'personal' ? personalLetter(who, prof, today()) : valueLetter(who, prof, today()), [doc, d, ctx, homeLine, prof, who, personal])
+    : doc === 'personal' ? personalLetter(who, prof, today(), ukey) : valueLetter(who, prof, today(), ukey), [doc, d, ctx, homeLine, prof, who, personal, ukey])
   useEffect(() => { if (paper.current) paper.current.innerHTML = html }, [html])
 
   // cloud: load once, then save two seconds after the last change
@@ -187,21 +186,16 @@ export default function Objection() {
   const text = () => paper.current?.innerText ?? ''
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('הועתק') } catch { setMsg('ההעתקה נחסמה, אפשר לסמן ולהעתיק ידנית') } setTimeout(() => setMsg(''), 2500) }
   const save = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
-  const wrap = (inner: string) => `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${inner}</body></html>`
   // the letter (Word) and the post (Word and plain text), built from the current form, whichever document is open
   const both = () => {
     const mk = (id: DocId) => build(id, d, ctx, homeLine)
-    save(new Blob(['\ufeff', wrap(mk('objection'))], { type: 'application/msword' }), `כתב התנגדות ${PLAN.number}.doc`)
+    saveDocx(mk('objection'), `כתב התנגדות ${PLAN.number}`)
     const post = document.createElement('div'); post.innerHTML = mk('post').replace(/<br>/g, '\n').replace(/<\/p>/g, '\n\n').replace(/<\/h1>/g, '\n\n')
     setTimeout(() => save(new Blob(['\ufeff', (post.textContent ?? '').trim()], { type: 'text/plain;charset=utf-8' }), `פוסט נימוקים ${PLAN.number}.txt`), 400)
     setMsg('הורדו שני קבצים: כתב ההתנגדות והפוסט'); setTimeout(() => setMsg(''), 3500)
   }
-  const word = () => {
-    const body = `<html dir="rtl" lang="he"><head><meta charset="utf-8"><style>body{color:#3d3d39;font-family:David,'Times New Roman',serif;font-size:12.5pt;line-height:1.6;direction:rtl}b,h1,h2{color:#000}h1{font-size:16pt;text-align:center;text-decoration:underline}h2{font-size:13pt;text-decoration:underline}td,th{border:1px solid #555;padding:4pt}table{border-collapse:collapse;width:100%}.sig{margin-top:30pt}</style></head><body>${paper.current?.innerHTML ?? ''}</body></html>`
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob(['\ufeff', body], { type: 'application/msword' }))
-    a.download = `${DOCS.find(x => x[0] === doc)![1]} ${personal && who.address ? who.address + ' ' : ''}${PLAN.number}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-  }
+  // a real Word file of what stands on the page now, edits included. The personal letters keep the typeface of their home.
+  const word = () => saveDocx(paper.current?.innerHTML ?? html, `${DOCS.find(x => x[0] === doc)![1]} ${personal && who.address ? who.address + ' ' : ''}${PLAN.number}`, personal ? letterStyle(ukey) : undefined)
   const nOn = ARGS.filter(a => (d.on[a.id] ?? a.on) && a.body(ctx).length > 0).length
   const missing = [!d.name.trim() && 'שם', !d.address.trim() && 'כתובת', !home && 'סימון הבית במפה'].filter(Boolean)
   return (
