@@ -12,7 +12,7 @@
 import { useSyncExternalStore } from 'react'
 import baked from '../data/addresses.json'
 import { site, type Pt } from './site'
-import { saveDoc, loadDoc, groupKey, resLoad, resSet } from './cloud'
+import { saveDoc, loadDoc, groupKey, phoneOf, dropGroup, resLoad, resSet } from './cloud'
 
 export interface Addr { street?: string; no?: string; family?: string; owner?: string; phone?: string; plot?: string; built?: string; flat?: string; air?: string; note?: string }
 export const RES_FIELDS = ['family', 'owner', 'phone', 'plot', 'built', 'flat', 'air', 'note'] as const
@@ -105,16 +105,20 @@ const patchInto = (b: Book, id: string, p: Record<string, string>) => {
   for (const [k, v] of Object.entries(p)) { if (v) cur[k] = v; else delete cur[k] }
   if (Object.keys(cur).length) b[id] = cur; else delete b[id]
 }
-export const isShared = () => !!groupKey()
+/** the device reads the list from the cloud: all of it with the key, or its own home with a phone number */
+export const isShared = () => !!groupKey() || !!phoneOf()
+/** the holder of the key sees and edits every home */
+export const isAdmin = () => !!groupKey()
 let lastSync = 0
 export const sharedSyncedAt = () => lastSync
 function pull() {
   resLoad<Book>().then(r => {
     if (!r || typeof r !== 'object') return
+    if (isAdmin() && !Object.keys(r).length && !Object.keys(pending).length) { dropGroup(); return }
     shared = r; for (const id of Object.keys(pending)) patchInto(shared, id, pending[id])
     lastSync = Date.now(); emit()
     // what was typed on this device before it joined the list is added to it once, and never over what someone else wrote
-    if (!localStorage.getItem('haradar.group.merged')) {
+    if (isAdmin() && !localStorage.getItem('haradar.group.merged')) {
       try { localStorage.setItem('haradar.group.merged', '1') } catch { /* ignore */ }
       for (const id of Object.keys(book)) {
         const p: Record<string, string> = {}
@@ -145,7 +149,8 @@ if (isShared()) {
 }
 loadDoc<Book>('addresses').then(r => { if (r && typeof r === 'object' && !Object.keys(book).length) { book = r; emit() } }).catch(() => {})
 export function setAddr(id: string, a: Addr) {
-  if (isShared()) {
+  // with a phone number only the resident's own home is written to the cloud; anything else stays on the device
+  if (isAdmin() || (isShared() && shared[id])) {
     const p: Record<string, string> = {}
     for (const [k, v0] of Object.entries(a)) {
       let v = (v0 ?? '').toString()

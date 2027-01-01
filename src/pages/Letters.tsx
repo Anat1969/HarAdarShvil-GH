@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useAddresses, whoOf, isShared } from '../lib/address'
-import { joinGroup } from '../lib/cloud'
+import { useAddresses, whoOf, isAdmin } from '../lib/address'
+import { phoneOf, leavePhone } from '../lib/cloud'
+import PhoneGate from '../ui/PhoneGate'
 import { site } from '../lib/site'
 import { useLocal } from '../lib/route'
 import { useHome } from '../lib/home'
@@ -8,8 +9,8 @@ import { profileOf, personalLetter, valueLetter, letterStyle, reasonsOf, valueRa
 import { saveDocx } from '../lib/docx'
 import { IcoDown, IcoPrint } from '../icons'
 
-/** The letters of the families, one home at a time. The page opens from the private link of the group (#/letters?g=<key>): the names come from the
- *  shared residents' list, so whoever enters without the link sees no name. Each home gets its own figures, its own wording and its own build.
+/** The letters of the families, one home at a time. A resident enters with the phone number that the list holds, and gets the letters of that
+ *  home only. The holder of the key sees every home. Without either, the page shows no name. Each home gets its own figures, its own wording and its own build.
  *  The letter is edited on the page or in Word, and the download is what stands on the page at that moment. */
 type Kind = 'personal' | 'value'
 const KINDS: [Kind, string][] = [['personal', 'מכתב התנגדות'], ['value', 'מכתב ירידת ערך']]
@@ -20,7 +21,9 @@ export default function Letters() {
   const book = useAddresses()
   const [sel, setSel] = useLocal<string>('haradar.letter', '')
   const [kind, setKind] = useState<Kind>('personal')
-  const [join, setJoin] = useState('')
+  // a key that no longer opens a list leaves the list empty: the way in is shown once the first read had time to return
+  const [ready, setReady] = useState(!isAdmin() && !phoneOf())
+  useEffect(() => { const t = setTimeout(() => setReady(true), 2500); return () => clearTimeout(t) }, [])
   const [msg, setMsg] = useState('')
   const [, setHome] = useHome()
   const paper = useRef<HTMLDivElement>(null)
@@ -46,18 +49,14 @@ export default function Letters() {
         <div className="kicker">מכתבים · מטרת הדף: כל משפחה מורידה את שני המכתבים שלה, עורכת ושולחת</div>
         <h1><mark>מכתב לכל בית</mark>, לפי המיקום שלו מול המתחם</h1>
       </div>
-      {!isShared() ? (
-        <div className="card stack noprint">
-          <div className="note">הדף נפתח מהקישור הפרטי שנשלח בקבוצה. בלי הקישור אין כאן שמות ואין מכתבים.</div>
-          <div className="row"><input className="field" style={{ flex: '1 1 220px', direction: 'ltr' }} value={join} placeholder="הקישור הפרטי" aria-label="הדבקת הקישור הפרטי" onChange={e => setJoin(e.target.value)} /><button className="press primary" onClick={() => { if (!joinGroup(join)) say('לא נמצא מפתח בקישור שהודבק') }}>חיבור</button></div>
-          {msg && <div className="small">{msg}</div>}
-        </div>
+      {homes.length === 0 ? (
+        ready ? <PhoneGate what="כאן מורידים את מכתב ההתנגדות ואת מכתב ירידת הערך של הבית." /> : <p className="small noprint">טוען...</p>
       ) : (
         <div className="work">
           <div className="steps noprint">
             <div className="card stack">
-              <h3>1. בוחרים את הבית</h3>
-              {homes.length === 0 && <p className="small">הרשימה נטענת. אם היא נשארת ריקה, ממלאים שם משפחה בדף "רחובות גובלים".</p>}
+              <h3>{isAdmin() ? '1. בוחרים את הבית' : '1. הבית שלך'}</h3>
+              {!isAdmin() && <p className="small">נכנסת עם מספר הטלפון, ולכן מוצג כאן רק הבית שלך. <button className="chip" onClick={leavePhone}>יציאה</button></p>}
               <div className="chips" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                 {homes.map(h => <button key={h.key} className="chip" style={{ textAlign: 'start', padding: '7px 10px' }} aria-pressed={h.key === sel} onClick={() => { setSel(h.key); setHome(h.key.split('-')[0]) }}><b>{h.who.address}</b> · {h.who.name}</button>)}
               </div>

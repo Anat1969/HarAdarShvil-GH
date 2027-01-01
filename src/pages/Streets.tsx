@@ -2,8 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { IcoDown } from '../icons'
 import MapCanvas from '../ui/MapCanvas'
 import { focusRow, HouseLinks, HouseSearch, useHouseSearch } from '../ui/House'
-import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, refreshShared, sharedSyncedAt, sharedCount, type Addr } from '../lib/address'
-import { groupLink, joinGroup } from '../lib/cloud'
+import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, isAdmin, refreshShared, sharedSyncedAt, sharedCount, type Addr } from '../lib/address'
+import { groupLink, joinGroup, leavePhone } from '../lib/cloud'
+import PhoneGate from '../ui/PhoneGate'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import baked from '../data/addresses.json'
@@ -135,15 +136,18 @@ export default function Streets() {
             <div className="stat"><span className="v">{filled}</span><div className="t">שורות שמולא בהן שם</div></div>
           </div>
           {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
-          {shared
+          {shared && !isAdmin()
+            ? <div className="small picked"><b>נכנסת עם מספר הטלפון.</b> מוצגים כאן הפרטים של הבית שלך בלבד, ומה שתתקני בשורה שלו נשמר ברשימה. בשאר השורות מוצגות כתובות בלבד. <button className="chip" onClick={leavePhone}>יציאה</button></div>
+            : shared
             ? <div className="small picked stack" style={{ gap: 6 }}>
                 <div><b>המכשיר מחובר לרשימה המשותפת.</b> כל מה שדייר ממלא דרך הקישור הפרטי נשמר מיד בענן ומופיע כאן, וגם מה שנכתב כאן מופיע אצלו. <b className="num">{sharedCount()}</b> כתובות מולאו עד עכשיו ברשימה. {sharedSyncedAt() ? <>נקרא לאחרונה ב-<span className="num">{new Date(sharedSyncedAt()).toLocaleTimeString('he-IL')}</span>, ומתעדכן מעצמו כל 20 שניות.</> : 'קורא את הרשימה...'}</div>
-                <div className="row"><button className="press" onClick={async () => { try { await navigator.clipboard.writeText(groupLink()); setLinked(true); setTimeout(() => setLinked(false), 2500) } catch { /* ignore */ } }}>{linked ? 'הקישור הועתק' : 'העתקת הקישור הפרטי לדיירים'}</button><button className="press" onClick={refreshShared}>רענון עכשיו</button></div>
-                <div>כדי לראות את הרשימה ממכשיר נוסף, פותחים בו פעם אחת את אותו קישור פרטי. מי שנכנס לאתר בלי הקישור לא רואה שמות.</div>
+                <div className="row"><button className="press" onClick={async () => { try { await navigator.clipboard.writeText(groupLink()); setLinked(true); setTimeout(() => setLinked(false), 2500) } catch { /* ignore */ } }}>{linked ? 'הקישור הועתק' : 'העתקת הקישור הפרטי שלי'}</button><button className="press" onClick={refreshShared}>רענון עכשיו</button></div>
+                <div>כדי לראות את הרשימה ממכשיר נוסף, פותחים בו פעם אחת את אותו קישור פרטי. מי שנכנס בלי הקישור רואה כתובות בלבד, ודייר שמקליד את הטלפון שלו רואה רק את הבית שלו.</div>
               </div>
             : <div className="small picked stack" style={{ gap: 6 }}>
-                <div><b>המכשיר הזה לא מחובר לרשימה המשותפת.</b> לכן לא רואים כאן מה שהדיירים מילאו, ומה שנכתב כאן נשמר רק במכשיר. כדי להתחבר, מדביקים כאן פעם אחת את הקישור הפרטי שנשלח לדיירים.</div>
-                <div className="row"><input className="in" style={{ flex: '1 1 220px', padding: '7px 10px', background: '#fff', direction: 'ltr' }} value={join} placeholder="הקישור הפרטי" aria-label="הדבקת הקישור הפרטי" onChange={e => { setJoin(e.target.value); setJoinErr(false) }} /><button className="press primary" onClick={() => setJoinErr(!joinGroup(join))}>חיבור לרשימה המשותפת</button></div>
+                <PhoneGate what="בטבלה מוצגות כתובות בלבד. השמות והפרטים של המשפחות אינם גלויים." />
+                <div><b>למנהלת הרשימה:</b> מדביקים כאן את הקישור הפרטי, והרשימה המלאה נפתחת.</div>
+                <div className="row"><input className="in" style={{ flex: '1 1 220px', padding: '7px 10px', background: '#fff', direction: 'ltr' }} value={join} placeholder="הקישור הפרטי" aria-label="הדבקת הקישור הפרטי" onChange={e => { setJoin(e.target.value); setJoinErr(false) }} /><button className="press primary" onClick={() => setJoinErr(!joinGroup(join))}>פתיחת הרשימה המלאה</button></div>
                 {joinErr && <div><b>לא נמצא מפתח בקישור.</b> צריך להדביק את הקישור המלא, כולל החלק שאחרי g=.</div>}
               </div>}
           <HouseSearch found={rows.filter(r => hs.hit(r.key)).length} total={rows.length} />

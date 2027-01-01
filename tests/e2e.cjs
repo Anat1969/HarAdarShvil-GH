@@ -40,11 +40,11 @@ const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'
       if (!good) fail++
       console.log(good ? 'ok  ' : 'FAIL', vp.width, 'word file')
     }
-    // the letters of the families open only from the private link of the group: without it the page shows no name
+    // the letters of a family open with its phone number: without it the page shows no name
     await p.goto(BASE + '#/letters'); await p.waitForTimeout(700)
     {
       const t = await p.evaluate(() => document.querySelector('main').innerText)
-      const good = t.includes('הקישור הפרטי') && !t.includes('מבוא הבוסתן')
+      const good = t.includes('כניסה עם מספר הטלפון') && !t.includes('מבוא הבוסתן')
       if (!good) fail++
       console.log(good ? 'ok  ' : 'FAIL', vp.width, 'letters page without the link')
     }
