@@ -34,9 +34,11 @@ async function subKey(name: string): Promise<string> {
 export const saveDoc = async (name: string, data: unknown) => rpc<string>('haradar_save', { p_key: await subKey(name), p_data: data })
 export const loadDoc = async <T,>(name: string) => rpc<T | null>('haradar_load', { p_key: await subKey(name) })
 
-/* ---- the shared list of the residents of the bordering streets ----
- * A private link (#/streets?g=<key>) carries a group key. Whoever opens it reads and writes one shared list, kept in the cloud under a hash of the key.
- * The key is never in the bundle or the repo: it is taken from the link, remembered on the device, and removed from the address bar. */
+/* ---- the list of the residents of the bordering streets ----
+ * Two ways in. The holder of the key (the private link #/streets?g=<key>) reads and writes the whole list. A resident types a phone number,
+ * and the server hands back only the home whose record holds that number: nobody else's name, phone or letter reaches the device.
+ * The key is never in the bundle or the repo: it is taken from the link, remembered on the device, and removed from the address bar.
+ * A phone number identifies, it is not a secret: it keeps strangers out, and a neighbour who knows the number can type it. */
 let group = ''
 try {
   const m = /[?&]g=([0-9a-f]{32,128})/.exec(location.hash)
@@ -51,6 +53,25 @@ export function joinGroup(text: string): boolean {
   if (!m) return false
   localStorage.setItem('haradar.group', m[1]); location.reload(); return true
 }
+/** a key that opens no list any more (the list moved to a new key) is forgotten, so that the device gets the way in by phone */
+export function dropGroup() { try { localStorage.removeItem('haradar.group') } catch { return } location.reload() }
 export const groupLink = () => `${location.origin}/#/streets?g=${group}`
-export const resLoad = <T,>() => rpc<T>('haradar_res_load', { p_key: group })
-export const resSet = (house: string, patch: Record<string, string>) => rpc<string>('haradar_res_set', { p_key: group, p_house: house, p_patch: patch })
+let phone = ''
+try { phone = localStorage.getItem('haradar.phone') ?? '' } catch { /* ignore */ }
+/** the phone number this device entered with, when it has no key */
+export const phoneOf = () => (group ? '' : phone)
+/** enter with a phone number: 'ok' when a home of the list holds it (the page reloads), 'none' when no home does, 'wait' after too many tries or a fault */
+export async function enterPhone(text: string): Promise<'ok' | 'none' | 'wait'> {
+  const p = text.replace(/[^0-9+]/g, '')
+  if (p.replace(/\D/g, '').length < 9) return 'none'
+  try {
+    const r = await rpc<Record<string, unknown> | null>('haradar_res_mine', { p_phone: p })
+    if (!r || !Object.keys(r).length) return 'none'
+    localStorage.setItem('haradar.phone', p); localStorage.removeItem('haradar.group'); location.reload(); return 'ok'
+  } catch { return 'wait' }
+}
+export function leavePhone() { try { localStorage.removeItem('haradar.phone') } catch { /* ignore */ } location.reload() }
+export const resLoad = <T,>() => (group ? rpc<T>('haradar_res_load', { p_key: group }) : rpc<T>('haradar_res_mine', { p_phone: phone }))
+export const resSet = (house: string, patch: Record<string, string>) => (group
+  ? rpc<string>('haradar_res_set', { p_key: group, p_house: house, p_patch: patch })
+  : rpc<string>('haradar_res_mine_set', { p_phone: phone, p_house: house, p_patch: patch }))
