@@ -38,7 +38,8 @@ export const loadDoc = async <T,>(name: string) => rpc<T | null>('haradar_load',
  * Two ways in. The holder of the key (the private link #/streets?g=<key>) reads and writes the whole list. A resident types a phone number,
  * and the server hands back only the home whose record holds that number: nobody else's name, phone or letter reaches the device.
  * The key is never in the bundle or the repo: it is taken from the link, remembered on the device, and removed from the address bar.
- * A phone number identifies, it is not a secret: it keeps strangers out, and a neighbour who knows the number can type it. */
+ * A phone number alone is known to neighbours, so entry also needs the code of the home: six digits that the holder of the key sends
+ * to the phone of that home. */
 let group = ''
 try {
   const m = /[?&]g=([0-9a-f]{32,128})/.exec(location.hash)
@@ -56,22 +57,39 @@ export function joinGroup(text: string): boolean {
 /** a key that opens no list any more (the list moved to a new key) is forgotten, so that the device gets the way in by phone */
 export function dropGroup() { try { localStorage.removeItem('haradar.group') } catch { return } location.reload() }
 export const groupLink = () => `${location.origin}/#/streets?g=${group}`
-let phone = ''
-try { phone = localStorage.getItem('haradar.phone') ?? '' } catch { /* ignore */ }
-/** the phone number this device entered with, when it has no key */
-export const phoneOf = () => (group ? '' : phone)
-/** enter with a phone number: 'ok' when a home of the list holds it (the page reloads), 'none' when no home does, 'wait' after too many tries or a fault */
-export async function enterPhone(text: string): Promise<'ok' | 'none' | 'wait'> {
-  const p = text.replace(/[^0-9+]/g, '')
-  if (p.replace(/\D/g, '').length < 9) return 'none'
+let phone = '', code = ''
+try { phone = localStorage.getItem('haradar.phone') ?? ''; code = localStorage.getItem('haradar.code') ?? '' } catch { /* ignore */ }
+// the message that carries the code to the phone of a home also carries a link that enters at once: #/letters?e=<phone>-<code>.
+// It is taken from the address bar and removed from it; a wrong pair opens nothing.
+try {
+  const m = /[?&]e=(0\d{8,9})-(\d{6})(?:&|$)/.exec(location.hash)
+  if (m) {
+    phone = m[1]; code = m[2]
+    localStorage.setItem('haradar.phone', phone); localStorage.setItem('haradar.code', code)
+    if (!/[?&]g=/.test(location.hash)) { localStorage.removeItem('haradar.group'); group = '' }
+    history.replaceState(null, '', location.pathname + location.hash.replace(/\?.*$/, ''))
+  }
+} catch { /* ignore */ }
+/** the phone number this device entered with, when it has no key. A number without its code opens nothing. */
+export const phoneOf = () => (group || !code ? '' : phone)
+/** enter with the phone number of the home and its code: 'ok' when they match a home of the list (the page reloads), 'none' when they do not,
+ *  'wait' after too many tries or a fault */
+export async function enterPhone(text: string, codeText: string): Promise<'ok' | 'none' | 'wait'> {
+  const p = text.replace(/[^0-9+]/g, ''), c = codeText.replace(/\D/g, '')
+  if (p.replace(/\D/g, '').length < 9 || c.length !== 6) return 'none'
   try {
-    const r = await rpc<Record<string, unknown> | null>('haradar_res_mine', { p_phone: p })
+    const r = await rpc<Record<string, unknown> | null>('haradar_res_mine', { p_phone: p, p_code: c })
     if (!r || !Object.keys(r).length) return 'none'
-    localStorage.setItem('haradar.phone', p); localStorage.removeItem('haradar.group'); location.reload(); return 'ok'
+    localStorage.setItem('haradar.phone', p); localStorage.setItem('haradar.code', c); localStorage.removeItem('haradar.group'); location.reload(); return 'ok'
   } catch { return 'wait' }
 }
-export function leavePhone() { try { localStorage.removeItem('haradar.phone') } catch { /* ignore */ } location.reload() }
-export const resLoad = <T,>() => (group ? rpc<T>('haradar_res_load', { p_key: group }) : rpc<T>('haradar_res_mine', { p_phone: phone }))
+export function leavePhone() { try { localStorage.removeItem('haradar.phone'); localStorage.removeItem('haradar.code') } catch { /* ignore */ } location.reload() }
+export const resLoad = <T,>() => (group ? rpc<T>('haradar_res_load', { p_key: group }) : rpc<T>('haradar_res_mine', { p_phone: phone, p_code: code }))
 export const resSet = (house: string, patch: Record<string, string>) => (group
   ? rpc<string>('haradar_res_set', { p_key: group, p_house: house, p_patch: patch })
-  : rpc<string>('haradar_res_mine_set', { p_phone: phone, p_house: house, p_patch: patch }))
+  : rpc<string>('haradar_res_mine_set', { p_phone: phone, p_code: code, p_house: house, p_patch: patch }))
+/** for the holder of the key: the code of every home that has a phone number, and a new code for one home */
+export const resCodes = () => rpc<Record<string, string>>('haradar_res_codes', { p_key: group })
+export const resCodeNew = (house: string) => rpc<string>('haradar_res_code_new', { p_key: group, p_house: house })
+/** the link that enters at once, for the message that is sent to the phone of the home */
+export const entryLink = (ph: string, c: string) => `${location.origin}/#/letters?e=${ph.replace(/\D/g, '')}-${c}`

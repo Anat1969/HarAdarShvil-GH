@@ -44,7 +44,7 @@ const PAGES = [['open', '90 דירות'], ['sections', 'גבול התוכנית'
     await p.goto(BASE + '#/letters'); await p.waitForTimeout(700)
     {
       const t = await p.evaluate(() => document.querySelector('main').innerText)
-      const good = t.includes('כניסה עם מספר הטלפון') && !t.includes('מבוא הבוסתן')
+      const good = t.includes('כניסה עם הטלפון והקוד') && !t.includes('מבוא הבוסתן')
       if (!good) fail++
       console.log(good ? 'ok  ' : 'FAIL', vp.width, 'letters page without the link')
     }

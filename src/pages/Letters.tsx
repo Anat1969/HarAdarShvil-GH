@@ -56,7 +56,7 @@ export default function Letters() {
           <div className="steps noprint">
             <div className="card stack">
               <h3>{isAdmin() ? '1. בוחרים את הבית' : '1. הבית שלך'}</h3>
-              {!isAdmin() && <p className="small">נכנסת עם מספר הטלפון, ולכן מוצג כאן רק הבית שלך. <button className="chip" onClick={leavePhone}>יציאה</button></p>}
+              {!isAdmin() && <p className="small">נכנסת עם הטלפון והקוד, ולכן מוצג כאן רק הבית שלך. <button className="chip" onClick={leavePhone}>יציאה</button></p>}
               <div className="chips" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                 {homes.map(h => <button key={h.key} className="chip" style={{ textAlign: 'start', padding: '7px 10px' }} aria-pressed={h.key === sel} onClick={() => { setSel(h.key); setHome(h.key.split('-')[0]) }}><b>{h.who.address}</b> · {h.who.name}</button>)}
               </div>
