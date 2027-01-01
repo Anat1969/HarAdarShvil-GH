@@ -12,7 +12,7 @@
 import { useSyncExternalStore } from 'react'
 import baked from '../data/addresses.json'
 import { site, type Pt } from './site'
-import { saveDoc, loadDoc, groupKey, phoneOf, dropGroup, resLoad, resSet } from './cloud'
+import { saveDoc, loadDoc, groupKey, phoneOf, dropGroup, leavePhone, resLoad, resSet } from './cloud'
 
 export interface Addr { street?: string; no?: string; family?: string; owner?: string; phone?: string; plot?: string; built?: string; flat?: string; air?: string; note?: string }
 export const RES_FIELDS = ['family', 'owner', 'phone', 'plot', 'built', 'flat', 'air', 'note'] as const
@@ -115,6 +115,8 @@ let lastSync = 0
 export const sharedSyncedAt = () => lastSync
 function pull() {
   resLoad<Book>().then(r => {
+    // a phone number whose code was replaced opens nothing: the device goes back to the way in
+    if (!isAdmin() && phoneOf() && (!r || typeof r !== 'object' || !Object.keys(r).length)) { leavePhone(); return }
     if (!r || typeof r !== 'object') return
     if (isAdmin() && !Object.keys(r).length && !Object.keys(pending).length) { dropGroup(); return }
     shared = r; for (const id of Object.keys(pending)) patchInto(shared, id, pending[id])

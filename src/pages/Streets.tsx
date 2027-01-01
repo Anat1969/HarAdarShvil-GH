@@ -5,6 +5,7 @@ import { focusRow, HouseLinks, HouseSearch, useHouseSearch } from '../ui/House'
 import { addressOf, residentOf, setAddr, useAddresses, unitsOf, STREETS, typedBook, isShared, isAdmin, isMine, refreshShared, sharedSyncedAt, sharedCount, type Addr } from '../lib/address'
 import { groupLink, joinGroup, leavePhone } from '../lib/cloud'
 import PhoneGate from '../ui/PhoneGate'
+import Codes from '../ui/Codes'
 import { site, sideOf, polyDist, type Neighbour, type Pt } from '../lib/site'
 import { useHome } from '../lib/home'
 import baked from '../data/addresses.json'
@@ -141,7 +142,7 @@ export default function Streets() {
           </div>
           {home && shown.has(home.id) && <HouseLinks id={home.id} here="streets" />}
           {shared && !isAdmin()
-            ? <div className="small picked"><b>נכנסת עם מספר הטלפון.</b> מוצגים כאן הפרטים של הבית שלך בלבד, ומה שתתקני בשורה שלו נשמר ברשימה. בשאר השורות מוצגות כתובות בלבד. <button className="chip" onClick={leavePhone}>יציאה</button></div>
+            ? <div className="small picked"><b>נכנסת עם הטלפון והקוד של הבית.</b> מוצגים כאן הפרטים של הבית שלך בלבד, ומה שתתקני בשורה שלו נשמר ברשימה. בשאר השורות מוצגות כתובות בלבד. <button className="chip" onClick={leavePhone}>יציאה</button></div>
             : shared
             ? <div className="small picked stack" style={{ gap: 6 }}>
                 <div><b>המכשיר מחובר לרשימה המשותפת.</b> כל מה שדייר ממלא דרך הקישור הפרטי נשמר מיד בענן ומופיע כאן, וגם מה שנכתב כאן מופיע אצלו. <b className="num">{sharedCount()}</b> כתובות מולאו עד עכשיו ברשימה. {sharedSyncedAt() ? <>נקרא לאחרונה ב-<span className="num">{new Date(sharedSyncedAt()).toLocaleTimeString('he-IL')}</span>, ומתעדכן מעצמו כל 20 שניות.</> : 'קורא את הרשימה...'}</div>
@@ -154,6 +155,7 @@ export default function Streets() {
                 <div className="row"><input className="in" style={{ flex: '1 1 220px', padding: '7px 10px', background: '#fff', direction: 'ltr' }} value={join} placeholder="הקישור הפרטי" aria-label="הדבקת הקישור הפרטי" onChange={e => { setJoin(e.target.value); setJoinErr(false) }} /><button className="press primary" onClick={() => setJoinErr(!joinGroup(join))}>פתיחת הרשימה המלאה</button></div>
                 {joinErr && <div><b>לא נמצא מפתח בקישור.</b> צריך להדביק את הקישור המלא, כולל החלק שאחרי g=.</div>}
               </div>}
+          {adm && <Codes />}
           <HouseSearch found={rows.filter(r => hs.hit(r.key)).length} total={rows.length} />
           <div className="stack" ref={box} style={{ gap: 14 }}>
             {(() => {
