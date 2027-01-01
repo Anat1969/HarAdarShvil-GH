@@ -1,5 +1,6 @@
 import { lazy, Suspense, createElement, useEffect } from 'react'
 import { useRoute } from './lib/route'
+import { useLock } from './lib/lock'
 import { useProximity } from './lib/proximity'
 import { IcoOpen, IcoHome, IcoCompare, IcoModel, IcoSun, IcoWind, IcoCar, IcoDoc, IcoSource, IcoCut, IcoAlt, IcoReply, IcoLaw } from './icons'
 import Cover from './pages/Cover'
@@ -39,7 +40,22 @@ const NAV = [
   { href: '/sources', label: 'מקורות', icon: <IcoSource /> },
 ]
 
+/** While the app is closed for building, this is all that anyone without the private link gets. */
 export default function App() {
+  const lock = useLock()
+  if (lock === 'open') return <Shell />
+  return (
+    <main className="page" data-locked style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+      <div className="stack" style={{ gap: 14, alignItems: 'center' }}>
+        <img src="./icon.svg" alt="" width={56} height={56} />
+        <div className="small">מעל הבית</div>
+        <h1 style={{ margin: 0 }}>{lock === 'wait' ? 'בודק...' : 'חסום לצורכי בנייה'}</h1>
+      </div>
+    </main>
+  )
+}
+
+function Shell() {
   const route = useRoute()
   useProximity()
   const path = route.split('?')[0]
